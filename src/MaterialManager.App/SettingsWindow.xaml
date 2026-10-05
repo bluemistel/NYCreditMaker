@@ -1,0 +1,555 @@
+<Window x:Class="MaterialManager.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:vm="clr-namespace:MaterialManager.App.ViewModels"
+        xmlns:controls="clr-namespace:MaterialManager.App.Controls"
+        Title="設定 - YMM4 素材クレジット管理" Width="1180" Height="820" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource App.Font.Body}" FontSize="13"
+        Background="{StaticResource App.Brush.Background}" Foreground="{StaticResource App.Brush.Text}"
+        TextOptions.TextFormattingMode="Ideal">
+    <Window.Resources>
+        <controls:IndexToVisibilityConverter x:Key="PageVisibility" />
+
+        <!-- ページ見出し -->
+        <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource App.Text.Title}">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <!-- 入力欄（浮動ラベル＋ヘルパー） -->
+        <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource MaterialDesignOutlinedTextBox}">
+            <Setter Property="Margin" Value="0,0,0,26" />
+            <Setter Property="Padding" Value="12,9" />
+        </Style>
+        <Style x:Key="FieldMulti" TargetType="TextBox" BasedOn="{StaticResource Field}">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MinHeight" Value="70" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="FontFamily" Value="{StaticResource App.Font.Mono}" />
+        </Style>
+        <Style x:Key="FieldCombo" TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignOutlinedComboBox}">
+            <Setter Property="Margin" Value="0,0,0,26" />
+            <Setter Property="Padding" Value="12,9" />
+        </Style>
+        <!-- 編集できる表 -->
+        <Style x:Key="EditGrid" TargetType="DataGrid" BasedOn="{StaticResource MaterialDesignDataGrid}">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="CanUserAddRows" Value="True" />
+            <Setter Property="CanUserDeleteRows" Value="True" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="GridLinesVisibility" Value="Horizontal" />
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource App.Brush.Divider}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="materialDesign:DataGridAssist.CellPadding" Value="10,6" />
+            <Setter Property="materialDesign:DataGridAssist.ColumnHeaderPadding" Value="10,8" />
+            <Setter Property="MinHeight" Value="160" />
+        </Style>
+        <Style x:Key="MonoCell" TargetType="TextBlock" BasedOn="{StaticResource App.GridText.Mono}" />
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource App.GridText}" />
+        <!-- 左のナビゲーション -->
+        <Style x:Key="NavItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="bg" Background="Transparent" CornerRadius="8" Margin="8,2" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Border x:Name="bar" Width="3" HorizontalAlignment="Left" Margin="-14,2,0,2" CornerRadius="2"
+                                        Background="{DynamicResource MaterialDesign.Brush.Primary}" Visibility="Hidden" />
+                                <ContentPresenter />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#0D00796B" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{StaticResource App.Brush.Tint}" />
+                                <Setter TargetName="bar" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowIconButton" TargetType="Button" BasedOn="{StaticResource MaterialDesignIconButton}">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource App.Brush.TextSecondary}" />
+        </Style>
+        <!-- フォルダ一覧の1行 -->
+        <DataTemplate x:Key="PathRow" DataType="{x:Type vm:PathSetting}">
+            <DockPanel Margin="0,2">
+                <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}" ToolTip="この行を削除"
+                        Command="{Binding DataContext.RemovePathCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                    <materialDesign:PackIcon Kind="CloseCircleOutline" />
+                </Button>
+                <materialDesign:PackIcon DockPanel.Dock="Left" Kind="FolderOpenOutline" Foreground="{StaticResource App.Brush.TextHint}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}" FontSize="12" VerticalAlignment="Center" />
+            </DockPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===== ナビゲーション ===== -->
+        <Border Grid.RowSpan="2" Background="{StaticResource App.Brush.Card}" BorderBrush="{StaticResource App.Brush.Divider}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,20,0,14">
+                    <materialDesign:PackIcon Kind="CogOutline" Width="22" Height="22" Foreground="{DynamicResource MaterialDesign.Brush.Primary}" VerticalAlignment="Center" />
+                    <TextBlock Text="設定" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Pages}" SelectedIndex="{Binding PageIndex}" ItemContainerStyle="{StaticResource NavItem}"
+                         BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:SettingsPage}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <materialDesign:PackIcon Kind="{Binding Icon}" Width="20" Height="20" Margin="0,1,12,0" VerticalAlignment="Top"
+                                                         Foreground="{DynamicResource MaterialDesign.Brush.Primary.Dark}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Description}" Style="{StaticResource App.Text.Caption}" FontSize="11" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== ページ ===== -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <Grid MaxWidth="980" HorizontalAlignment="Stretch" Margin="32,24,32,16">
+
+                <!-- 0. 一般 -->
+                <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=0}">
+                    <TextBlock Text="一般" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="クレジット表記全体に関わる設定です。" Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18" />
+                    <Border Style="{StaticResource App.Card}" Padding="20,22,20,4">
+                        <StackPanel>
+                            <TextBlock Text="自作素材" Style="{StaticResource App.Text.Section}" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding SelfAuthorsText, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="自分の名義"
+                                     materialDesign:HintAssist.HelperText="読点（、）区切り。この名義の素材は分類ごとに「自作素材の表記」の1行にまとめます" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding DefaultSelfLabel, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="自作素材の表記（既定）"
+                                     materialDesign:HintAssist.HelperText="分類ごとの表記は「分類」ページで指定できます" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource App.Card}" Padding="20,22,20,4">
+                        <StackPanel>
+                            <TextBlock Text="載せる素材の判定" Style="{StaticResource App.Text.Section}" />
+                            <DockPanel Margin="0,0,0,22">
+                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource MaterialDesignSwitchToggleButton}" IsChecked="{Binding RequireIdOrAuthor}"
+                                              VerticalAlignment="Top" Margin="0,2,14,0" />
+                                <StackPanel>
+                                    <TextBlock Text="ID も作者も記録がない素材は、概要欄の候補から外す" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,2,0,0"
+                                               Text="自作素材や、記録をしていない UGC サイトの素材が多いため。外した素材も一覧には「未記録」として表示され、掲載チェックで個別に載せられます。" />
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,22">
+                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource MaterialDesignSwitchToggleButton}" IsChecked="{Binding IncludeApplication}"
+                                              VerticalAlignment="Top" Margin="0,2,14,0" />
+                                <StackPanel>
+                                    <TextBlock Text="編集ソフト（YMM4）を「編集ソフト」の行に載せる" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,2,0,0"
+                                               Text="名前・作者・作品IDは、YMM4 の使用素材一覧の設定（アプリケーションの行）から読みます。" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBox Style="{StaticResource Field}" Text="{Binding AlwaysUsedTimelinesText, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="常に使用扱いにするシーン"
+                                     materialDesign:HintAssist.HelperText="読点区切り。メインから呼ばれていないシーン（流用の残りなど）の素材は自動で除外しますが、ここに書いたシーン（サムネイル用など）は使用扱いにします" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource App.Card}" Padding="20,22,20,4">
+                        <StackPanel>
+                            <TextBlock Text="表記方式" Style="{StaticResource App.Text.Section}" />
+                            <ComboBox Style="{StaticResource FieldCombo}" ItemsSource="{x:Static vm:SettingsViewModel.DisplayOptions}"
+                                      DisplayMemberPath="Label" SelectedValuePath="Key" SelectedValue="{Binding DefaultDisplay}"
+                                      materialDesign:HintAssist.Hint="既定の表記方式" Width="380" HorizontalAlignment="Left"
+                                      materialDesign:HintAssist.HelperText="配布元ルールで表記方式を決めていない制作者に使います" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 1. 分類 -->
+                <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=1}">
+                    <TextBlock Text="分類" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
+                               Text="概要欄での並び順（上から）と、概要欄に出すかどうか。分類は一覧の分類列で素材ごとに付け替えられます。" />
+                    <Border Style="{StaticResource App.Card}" Padding="0,8,0,8">
+                        <StackPanel>
+                            <DataGrid ItemsSource="{Binding Categories}" Style="{StaticResource EditGrid}" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      CanUserSortColumns="False" MinHeight="0">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="順番" Width="76" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button Style="{StaticResource RowIconButton}" ToolTip="上へ"
+                                                            Command="{Binding DataContext.MoveCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                        <materialDesign:PackIcon Kind="ChevronUp" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource RowIconButton}" ToolTip="下へ"
+                                                            Command="{Binding DataContext.MoveCategoryDownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                        <materialDesign:PackIcon Kind="ChevronDown" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="分類 ✎" Binding="{Binding Name}" Width="180" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTemplateColumn Header="概要欄に出す" Width="120" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}" IsChecked="{Binding ShowInCredit, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Left" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="自作素材の表記 ✎（空欄は既定）" Binding="{Binding SelfLabel}" Width="*" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTemplateColumn Width="50" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource RowIconButton}" ToolTip="この分類を一覧から消す（素材の分類は変わりません）"
+                                                        Command="{Binding DataContext.RemoveCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <materialDesign:PackIcon Kind="CloseCircleOutline" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <DockPanel Margin="20,12,20,8">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignOutlinedButton}" Command="{Binding AddCategoryCommand}" Margin="10,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="PlaylistCheck" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock Text="分類を追加" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBox Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MaterialDesignOutlinedTextBox}" Padding="12,8"
+                                         materialDesign:HintAssist.Hint="新しい分類（例: 効果音、環境音）" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 2. 配布元ルール -->
+                <Grid Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=2}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="290" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.ColumnSpan="3">
+                        <TextBlock Text="配布元ルール" Style="{StaticResource PageTitle}" />
+                        <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
+                                   Text="作者の判定（URL のドメイン → Eagle のタグ・フォルダ → 名前のパターン の順）と、作者ごとの表記方式。上のルールから順に判定します。" />
+                    </StackPanel>
+                    <Border Grid.Row="1" Style="{StaticResource App.Card}" Padding="0" VerticalAlignment="Top">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,6">
+                                <Button Style="{StaticResource RowIconButton}" Command="{Binding AddSourceCommand}" ToolTip="ルールを追加"><materialDesign:PackIcon Kind="PlaylistCheck" /></Button>
+                                <Button Style="{StaticResource RowIconButton}" Command="{Binding MoveSourceUpCommand}" ToolTip="上へ（先に判定）"><materialDesign:PackIcon Kind="ChevronUp" /></Button>
+                                <Button Style="{StaticResource RowIconButton}" Command="{Binding MoveSourceDownCommand}" ToolTip="下へ"><materialDesign:PackIcon Kind="ChevronDown" /></Button>
+                                <Button Style="{StaticResource RowIconButton}" Command="{Binding RemoveSourceCommand}" ToolTip="選んだルールを削除"><materialDesign:PackIcon Kind="CloseCircleOutline" /></Button>
+                            </StackPanel>
+                            <Rectangle DockPanel.Dock="Top" Height="1" Fill="{StaticResource App.Brush.Divider}" />
+                            <ListBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" MaxHeight="560" BorderThickness="0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="4,2">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Summary}" Style="{StaticResource App.Text.Caption}" FontSize="11" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource App.Card}" Padding="20,22,20,4" VerticalAlignment="Top"
+                            DataContext="{Binding SelectedSource}"
+                            Visibility="{Binding DataContext.HasSelectedSource, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="表記" Style="{StaticResource App.Text.Section}" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="正式名（クレジットに出す名前）" />
+                            <ComboBox Style="{StaticResource FieldCombo}" ItemsSource="{x:Static vm:SettingsViewModel.SourceDisplayOptions}"
+                                      DisplayMemberPath="Label" SelectedValuePath="Key" SelectedValue="{Binding Display}"
+                                      materialDesign:HintAssist.Hint="表記方式" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding SummaryTitle, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="「ほか」表記の代表名"
+                                     materialDesign:HintAssist.HelperText="空欄なら使った素材から自動で選びます（例: 汎用性高めの手の素材）" />
+                            <DockPanel Margin="0,0,0,22">
+                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource MaterialDesignSwitchToggleButton}" IsChecked="{Binding AllowShorten}"
+                                              VerticalAlignment="Top" Margin="0,2,14,0" />
+                                <StackPanel>
+                                    <TextBlock Text="文字数が足りないときは短縮してよい" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,2,0,0"
+                                               Text="オフにすると、ニコニコ用で文字数を超えてもこの制作者は「ほか」「制作者名のみ」にしません（作品IDを見せたい配布元など）。" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBox Style="{StaticResource FieldMulti}" Text="{Binding DisplayByCategoryText, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="分類ごとの表記方式（任意）"
+                                     materialDesign:HintAssist.HelperText="1行に「分類: 方式」。方式は individual / summary / grouped / authorOnly。例: 画像: grouped" />
+
+                            <TextBlock Text="作者の判定" Style="{StaticResource App.Text.Section}" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding DomainsText, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="ダウンロード元のドメイン"
+                                     materialDesign:HintAssist.HelperText="読点区切り。Eagle に記録された URL のホスト名と照合（例: sozaino.site）" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding AliasesText, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="別名・表記ゆれ"
+                                     materialDesign:HintAssist.HelperText="読点区切り。「@作者」・YMM4 の制作者・Eagle のタグ/フォルダ名と照合（「様」「さん」は無視）" />
+                            <TextBox Style="{StaticResource FieldMulti}" Text="{Binding NamePatternsText, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="名前のパターン（正規表現）"
+                                     materialDesign:HintAssist.HelperText="1行に1つ。ファイル名・Eagle の名前・パスと照合（例: ^k\d{4}_\d+$）" />
+                            <TextBox Style="{StaticResource FieldMulti}" Text="{Binding TitleStripText, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="作品名から取り除く文字（正規表現）"
+                                     materialDesign:HintAssist.HelperText="1行に1つ。例: \s*\d+_BPM\d+$ で「歯車の憂鬱 446_BPM90」→「歯車の憂鬱」" />
+
+                            <TextBlock Text="その他" Style="{StaticResource App.Text.Section}" />
+                            <ComboBox Style="{StaticResource FieldCombo}" IsEditable="True" Text="{Binding Category, UpdateSourceTrigger=LostFocus}"
+                                      ItemsSource="{Binding DataContext.CategoryNames, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      materialDesign:HintAssist.Hint="音声の分類"
+                                      materialDesign:HintAssist.HelperText="この配布元の音声を振り分ける分類（BGM など）。空欄なら「音声」" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding DefaultContentId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                     materialDesign:HintAssist.Hint="既定の作品ID"
+                                     materialDesign:HintAssist.HelperText="個別のIDが無い素材に使う親作品ID（例: OtoLogic の nc325178）" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 3. 作品ID -->
+                <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=3}">
+                    <TextBlock Text="作品ID" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
+                               Text="作品IDごとの正式な作品名・作者・分類。ファイル名がばらばらな素材も、同じIDなら1行にまとまります。最下行に入力すると追加、行を選んで Delete で削除。" />
+                    <Border Style="{StaticResource App.Card}" Padding="0,8">
+                        <DataGrid ItemsSource="{Binding Works}" Style="{StaticResource EditGrid}" MaxHeight="620">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="作品ID" Binding="{Binding Id}" Width="130" ElementStyle="{StaticResource MonoCell}" />
+                                <DataGridTextColumn Header="作品名" Binding="{Binding Title}" Width="2*" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="作者" Binding="{Binding Author}" Width="*" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="分類（任意）" Binding="{Binding Category}" Width="120" ElementStyle="{StaticResource Cell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </StackPanel>
+
+                <!-- 4. 固定項目 -->
+                <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=4}">
+                    <TextBlock Text="固定項目" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
+                               Text="ymmp に現れないが毎回載せるもの（編集ソフト、MMD モデルなど）。ymmp から同じ作品が拾えた場合は重ねて出しません。" />
+                    <Border Style="{StaticResource App.Card}" Padding="0,8">
+                        <DataGrid ItemsSource="{Binding Pinned}" Style="{StaticResource EditGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="対象プロジェクト（空欄はすべて）" Binding="{Binding ProjectPattern}" Width="*" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="分類" Binding="{Binding Category}" Width="110" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="作品名" Binding="{Binding Title}" Width="1.5*" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="作者" Binding="{Binding Author}" Width="*" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="作品ID" Binding="{Binding IdsText}" Width="120" ElementStyle="{StaticResource MonoCell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="4,0,0,0" Text="対象プロジェクトは ymmp のパスに含まれる文字列（例: シリーズ名のフォルダ）。編集ソフト（YMM4）の行は自動で入るので不要です。" />
+                </StackPanel>
+
+                <!-- 5. 除外ルール -->
+                <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=5}">
+                    <TextBlock Text="除外ルール" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
+                               Text="全プロジェクト共通で載せない素材の条件。1行のすべての条件に合う素材を除外します（命名規則で自作素材を見分けるなど）。" />
+                    <Border Style="{StaticResource App.Card}" Padding="0,8">
+                        <DataGrid ItemsSource="{Binding ExcludeRules}" Style="{StaticResource EditGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="名前（正規表現）" Binding="{Binding NamePattern}" Width="*" ElementStyle="{StaticResource MonoCell}" />
+                                <DataGridTextColumn Header="パス（正規表現）" Binding="{Binding PathPattern}" Width="*" ElementStyle="{StaticResource MonoCell}" />
+                                <DataGridTextColumn Header="分類" Binding="{Binding Category}" Width="110" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="作者" Binding="{Binding Author}" Width="120" ElementStyle="{StaticResource Cell}" />
+                                <DataGridComboBoxColumn Header="作品ID" SelectedItemBinding="{Binding HasContentId}" Width="110"
+                                                        ItemsSource="{x:Static vm:SettingsViewModel.HasContentIdOptions}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="4,0,0,0"
+                               Text="例: 名前「^絵コンテ」で絵コンテを除外 / パス「\\自作\\」＋作品ID「なし」で自作フォルダの素材を除外。" />
+                </StackPanel>
+
+                <!-- 6. 書式・出力 -->
+                <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=6}">
+                    <TextBlock Text="書式・出力" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
+                               Text="{}{title} 素材名 / {ids} 作品ID / {at} 出力先ごとの記号 / {author} 制作者。ID が無い素材では「_{ids}」や「({ids})」が、制作者が無い素材では「{at}{author}」が消えます。" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="340" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource App.Card}" Padding="20,22,20,4">
+                            <StackPanel>
+                                <TextBlock Text="書式" Style="{StaticResource App.Text.Section}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource Field}" Text="{Binding Header, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="見出し（空欄で出さない）" />
+                                    <TextBox Grid.Column="2" Style="{StaticResource Field}" Text="{Binding Bullet, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="行頭記号" />
+                                </Grid>
+                                <TextBox Style="{StaticResource Field}" Text="{Binding ItemFormat, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                         materialDesign:HintAssist.Hint="1素材1行" />
+                                <TextBox Style="{StaticResource Field}" Text="{Binding SummaryFormat, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                         materialDesign:HintAssist.Hint="代表素材ほか" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource Field}" Text="{Binding GroupHeader, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                             materialDesign:HintAssist.Hint="見出し表記: 見出し" />
+                                    <TextBox Grid.Column="2" Style="{StaticResource Field}" Text="{Binding GroupBullet, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="行頭記号" />
+                                    <TextBox Grid.Column="4" Style="{StaticResource Field}" Text="{Binding GroupItem, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                             materialDesign:HintAssist.Hint="見出し表記: 各行" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource App.Card}" Padding="20,22,20,20">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="プレビュー" Style="{StaticResource App.Text.Section}" />
+                                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource App.Text.Caption}" Margin="0,10,0,0"
+                                           Text="最初の出力先の記号で表示しています。" />
+                                <Border Background="{StaticResource App.Brush.Background}" CornerRadius="6" Padding="14,12">
+                                    <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" LineHeight="20" />
+                                </Border>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                    <Border Style="{StaticResource App.Card}" Padding="0,16,0,8">
+                        <StackPanel>
+                            <DockPanel Margin="20,0,20,4">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignOutlinedButton}" Command="{Binding AddOutputCommand}" Content="出力先を追加" />
+                                <TextBlock Text="出力先" Style="{StaticResource App.Text.Section}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DataGrid ItemsSource="{Binding Outputs}" Style="{StaticResource EditGrid}" CanUserAddRows="False" CanUserDeleteRows="False" MinHeight="0">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="120" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTextColumn Header="ファイル名（CLI）" Binding="{Binding File}" Width="*" ElementStyle="{StaticResource MonoCell}" />
+                                    <DataGridTextColumn Header="クレジットの目安" Binding="{Binding MaxLength, TargetNullValue=''}" Width="120" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTextColumn Header="概要欄の上限" Binding="{Binding TotalMaxLength, TargetNullValue=''}" Width="110" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTextColumn Header="作者の前の記号" Binding="{Binding AuthorPrefix, UpdateSourceTrigger=PropertyChanged}" Width="120" ElementStyle="{StaticResource MonoCell}" />
+                                    <DataGridTemplateColumn Width="50" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource RowIconButton}" ToolTip="この出力先を削除"
+                                                        Command="{Binding DataContext.RemoveOutputCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <materialDesign:PackIcon Kind="CloseCircleOutline" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Style="{StaticResource App.Text.Caption}" Margin="20,8,20,4"
+                                       Text="クレジットの目安と概要欄の上限（共通記入欄＋クレジット文）のどちらかを超えると、クレジット文を自動で短縮します。空欄なら制限なし。YouTube は半角 @ がメンション扱いになるので全角 ＠ がおすすめです。" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 7. フォルダ -->
+                <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=7}">
+                    <TextBlock Text="フォルダ" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
+                               Text="素材の照合に使うフォルダ。どれも空欄のままで、ymmp・YMM4 から自動で見つけます。うまくいかないときだけ指定してください。" />
+                    <Border Style="{StaticResource App.Card}" Padding="20,22,20,8">
+                        <StackPanel>
+                            <TextBlock Text="YMM4" Style="{StaticResource App.Text.Section}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignOutlinedButton}" Content="参照…" Command="{Binding BrowseYmm4Command}" Margin="10,0,0,26" VerticalAlignment="Top" />
+                                <TextBox Style="{StaticResource Field}" Text="{Binding Ymm4Directory, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                         materialDesign:HintAssist.Hint="YMM4 のフォルダ（空欄で自動検出）"
+                                         materialDesign:HintAssist.HelperText="ymmp が参照する YMM4 同梱素材 → .ymmp の関連付け → 起動中の YMM4 の順に探します。使用素材一覧の制作者とプラグインの情報をここから読みます" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource App.Card}" Padding="20,22,20,12">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignOutlinedButton}" Content="フォルダを追加…" Command="{Binding AddTachieRootCommand}" />
+                                <TextBlock Text="立ち絵のフォルダ" Style="{StaticResource App.Text.Section}" VerticalAlignment="Center" Margin="0" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,6,0,8" Text="この中の1階層目のフォルダを「立ち絵1件」としてまとめます。空欄でも、プロジェクトのキャラクターの立ち絵フォルダから共通の親フォルダを推定します。" />
+                            <ItemsControl ItemsSource="{Binding TachieRoots}" ItemTemplate="{DynamicResource PathRow}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource App.Card}" Padding="20,22,20,12">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignOutlinedButton}" Content="フォルダを追加…" Command="{Binding AddExcludePathCommand}" />
+                                <TextBlock Text="除外するフォルダ" Style="{StaticResource App.Text.Section}" VerticalAlignment="Center" Margin="0" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,6,0,8" Text="この中の素材はクレジットの対象外（自作の絵コンテなど）。YMM4 のフォルダ（同梱素材・YMM4 内のキャプチャ）は書かなくても自動で除外します。" />
+                            <ItemsControl ItemsSource="{Binding ExcludePaths}" ItemTemplate="{DynamicResource PathRow}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- ===== フッター ===== -->
+        <Border Grid.Row="1" Grid.Column="1" Background="{StaticResource App.Brush.Card}" BorderBrush="{StaticResource App.Brush.Divider}" BorderThickness="0,1,0,0" Padding="24,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MaterialDesignFlatButton}" Content="キャンセル" IsCancel="True" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource MaterialDesignRaisedButton}" Click="OnSave">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="ContentSaveOutline" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="保存して反映" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <controls:LinkButton DockPanel.Dock="Left" Icon="FileCogOutline" Content="config.json を直接開く" HorizontalAlignment="Left"
+                                     Guide="素材ごとの上書き・プラグイン名など、この画面にない項目" Click="OnOpenJson" Margin="-8,0,24,0" />
+                <ScrollViewer MaxHeight="72" VerticalScrollBarVisibility="Auto" VerticalAlignment="Center">
+                <ItemsControl x:Name="Errors">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <materialDesign:PackIcon Kind="AlertCircle" Width="14" Height="14" Margin="0,1,6,0" Foreground="{StaticResource App.Brush.Status.Unresolved}" />
+                                <TextBlock Text="{Binding}" Foreground="{StaticResource App.Brush.Status.Unresolved}" FontSize="12" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

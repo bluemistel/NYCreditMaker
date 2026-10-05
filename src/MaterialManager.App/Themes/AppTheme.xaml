@@ -1,0 +1,227 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+                    xmlns:controls="clr-namespace:MaterialManager.App.Controls">
+    <!--
+        アプリ共通のデザイントークンとスタイル（docs/UI_GUIDELINES.md）。
+        画面側では色・余白・文字サイズを直書きせず、ここのキーを使う。
+    -->
+
+    <!-- ===== 色 ===== -->
+    <SolidColorBrush x:Key="App.Brush.Background" Color="#F3F6F5" />
+    <SolidColorBrush x:Key="App.Brush.Card" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="App.Brush.Divider" Color="#DCE3E1" />
+    <SolidColorBrush x:Key="App.Brush.Text" Color="#1E2B29" />
+    <SolidColorBrush x:Key="App.Brush.TextSecondary" Color="#5E6D6A" />
+    <SolidColorBrush x:Key="App.Brush.TextHint" Color="#8C9A97" />
+    <SolidColorBrush x:Key="App.Brush.Tint" Color="#E6F2F0" />
+
+    <!-- 状態色（必ずアイコン＋文字と組み合わせる） -->
+    <SolidColorBrush x:Key="App.Brush.Status.Resolved" Color="#00796B" />
+    <SolidColorBrush x:Key="App.Brush.Status.Unresolved" Color="#C62828" />
+    <SolidColorBrush x:Key="App.Brush.Status.Unrecorded" Color="#B26A00" />
+    <SolidColorBrush x:Key="App.Brush.Status.Excluded" Color="#8C9A97" />
+
+    <!-- ===== 文字 ===== -->
+    <FontFamily x:Key="App.Font.Body">Segoe UI, BIZ UDPGothic</FontFamily>
+    <FontFamily x:Key="App.Font.Mono">BIZ UDGothic</FontFamily>
+
+    <Style x:Key="App.Text.Title" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{StaticResource App.Brush.Text}" />
+    </Style>
+    <Style x:Key="App.Text.Section" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary.Dark}" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style x:Key="App.Text.Label" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Foreground" Value="{StaticResource App.Brush.TextSecondary}" />
+        <Setter Property="Margin" Value="0,4,12,4" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style x:Key="App.Text.Caption" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Foreground" Value="{StaticResource App.Brush.TextSecondary}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- 選択・コピーできる読み取り専用の値 -->
+    <Style x:Key="App.Text.Value" TargetType="TextBox">
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,3" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{StaticResource App.Brush.Text}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="App.Text.Value.Mono" TargetType="TextBox" BasedOn="{StaticResource App.Text.Value}">
+        <Setter Property="FontFamily" Value="{StaticResource App.Font.Mono}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <!-- ===== 形 ===== -->
+    <!-- 詳細パネルなどのセクションカード -->
+    <Style x:Key="App.Card" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource App.Brush.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource App.Brush.Divider}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+    <!-- ===== 状態表示（アイコン＋文字）。DataContext に Status / StatusLabel を持つ行に使う ===== -->
+    <DataTemplate x:Key="App.StatusTemplate">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <materialDesign:PackIcon x:Name="icon" Kind="CheckCircle" Width="15" Height="15" VerticalAlignment="Center" Margin="0,0,5,0"
+                                     Foreground="{StaticResource App.Brush.Status.Resolved}" />
+            <TextBlock x:Name="label" Text="{Binding StatusLabel}" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{StaticResource App.Brush.Status.Resolved}" />
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="Unresolved">
+                <Setter TargetName="icon" Property="Kind" Value="AlertCircle" />
+                <Setter TargetName="icon" Property="Foreground" Value="{StaticResource App.Brush.Status.Unresolved}" />
+                <Setter TargetName="label" Property="Foreground" Value="{StaticResource App.Brush.Status.Unresolved}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Unrecorded">
+                <Setter TargetName="icon" Property="Kind" Value="HelpCircleOutline" />
+                <Setter TargetName="icon" Property="Foreground" Value="{StaticResource App.Brush.Status.Unrecorded}" />
+                <Setter TargetName="label" Property="Foreground" Value="{StaticResource App.Brush.Status.Unrecorded}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Excluded">
+                <Setter TargetName="icon" Property="Kind" Value="MinusCircleOutline" />
+                <Setter TargetName="icon" Property="Foreground" Value="{StaticResource App.Brush.Status.Excluded}" />
+                <Setter TargetName="label" Property="Foreground" Value="{StaticResource App.Brush.Status.Excluded}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- 一覧の行: 左端に状態色の帯（台帳のインデックス） -->
+    <Style x:Key="App.LedgerRow" TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
+        <Setter Property="BorderThickness" Value="4,0,0,0" />
+        <Setter Property="BorderBrush" Value="{StaticResource App.Brush.Status.Resolved}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="Unresolved">
+                <Setter Property="BorderBrush" Value="{StaticResource App.Brush.Status.Unresolved}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Unrecorded">
+                <Setter Property="BorderBrush" Value="{StaticResource App.Brush.Status.Unrecorded}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Excluded">
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Foreground" Value="{StaticResource App.Brush.TextHint}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 一覧の文字セル（全列を上下中央に揃える） -->
+    <Style x:Key="App.GridText" TargetType="TextBlock" BasedOn="{StaticResource MaterialDesignDataGridTextColumnStyle}">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="App.GridText.Mono" TargetType="TextBlock" BasedOn="{StaticResource App.GridText}">
+        <Setter Property="FontFamily" Value="{StaticResource App.Font.Mono}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style x:Key="App.GridText.Secondary" TargetType="TextBlock" BasedOn="{StaticResource App.GridText}">
+        <Setter Property="Foreground" Value="{StaticResource App.Brush.TextSecondary}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style x:Key="App.GridText.Number" TargetType="TextBlock" BasedOn="{StaticResource App.GridText}">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+
+    <!-- ===== リンク（外部への移動はボタンにしない） ===== -->
+    <Style TargetType="controls:LinkButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary.Dark}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:LinkButton">
+                    <Border x:Name="root" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <materialDesign:PackIcon Kind="{TemplateBinding Icon}" Width="18" Height="18" Margin="0,1,10,0"
+                                                     VerticalAlignment="Top" Foreground="{TemplateBinding Foreground}" />
+                            <StackPanel Grid.Column="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="text" Text="{TemplateBinding Content}" FontWeight="SemiBold"
+                                               Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis" />
+                                    <materialDesign:PackIcon x:Name="external" Kind="OpenInNew" Width="13" Height="13" Margin="4,2,0,0"
+                                                             Foreground="{TemplateBinding Foreground}" Visibility="Collapsed" />
+                                </StackPanel>
+                                <TextBlock x:Name="guide" Text="{TemplateBinding Guide}" Style="{StaticResource App.Text.Caption}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExternal" Value="True">
+                            <Setter TargetName="external" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="Guide" Value="{x:Null}">
+                            <Setter TargetName="guide" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Guide" Value="">
+                            <Setter TargetName="guide" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="Background" Value="{StaticResource App.Brush.Tint}" />
+                            <Setter TargetName="text" Property="TextDecorations" Value="Underline" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="root" Property="Background" Value="{StaticResource App.Brush.Tint}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- アプリバー上のボタン（フラット・白文字・アイコン＋ラベル） -->
+    <Style x:Key="App.AppBarButton" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+        <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary.Foreground}" />
+        <Setter Property="materialDesign:RippleAssist.Feedback" Value="White" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="Height" Value="34" />
+    </Style>
+
+    <!-- 状態フィルター（フィルターチップ） -->
+    <Style x:Key="App.FilterChip" TargetType="CheckBox" BasedOn="{StaticResource MaterialDesignFilterChipPrimaryOutlineCheckBox}">
+        <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+
+    <!-- 文字数メーター -->
+    <Style x:Key="App.Meter" TargetType="ProgressBar" BasedOn="{StaticResource MaterialDesignLinearProgressBar}">
+        <Setter Property="Height" Value="6" />
+        <Setter Property="materialDesign:TransitionAssist.DisableTransitions" Value="True" />
+        <Setter Property="Background" Value="{StaticResource App.Brush.Tint}" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+</ResourceDictionary>

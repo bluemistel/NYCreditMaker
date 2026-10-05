@@ -1,0 +1,115 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using MaterialManager.App.ViewModels;
+
+namespace MaterialManager.App;
+
+public partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => OnOpenSettings(this, new RoutedEventArgs())), Key.OemComma, ModifierKeys.Control));
+
+        // コマンドライン引数で ymmp を渡されたら開く
+        var args = Environment.GetCommandLineArgs();
+        var ymmp = args.Skip(1).FirstOrDefault(a => a.EndsWith(".ymmp", StringComparison.OrdinalIgnoreCase));
+        var snapshot = Array.IndexOf(args, "--snapshot") is var i && i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        if (ymmp is not null || snapshot is not null)
+        {
+            Loaded += async (_, _) =>
+            {
+                if (ymmp is not null) await ViewModel.LoadAsync(Path.GetFullPath(ymmp), rescan: true);
+                if (snapshot is not null) await SaveSnapshotAndExit(snapshot);
+            };
+        }
+    }
+
+    MainViewModel ViewModel => (MainViewModel)DataContext;
+
+    async void OnOpenSettings(object sender, RoutedEventArgs e)
+    {
+        SettingsViewModel settings;
+        try { settings = ViewModel.CreateSettings(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "config.json を読めません。\n" + ex.Message, "設定");
+            return;
+        }
+        var window = new SettingsWindow(settings, ViewModel.ConfigPath) { Owner = this };
+        if (window.ShowDialog() == true) await ViewModel.ApplySettingsAsync(settings);
+    }
+
+    /// <summary>
+    /// 開発確認用: "--snapshot out.png" で読み込み後の画面を PNG に保存して終了する。
+    /// "--settings ページ番号" なら設定画面を開いてそちらを保存する。
+    /// </summary>
+    async Task SaveSnapshotAndExit(string path)
+    {
+        var vm = ViewModel;
+        var args = Environment.GetCommandLineArgs();
+        string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+
+        if (Arg("--settings") is { } page)
+        {
+            var settings = vm.CreateSettings();
+            settings.PageIndex = int.Parse(page);
+            var window = new SettingsWindow(settings, vm.ConfigPath) { Owner = this, Height = args.Contains("--compact") ? 820 : 1300 };
+            window.Show();
+            await Task.Delay(1500);
+            Render(window, path);
+            Application.Current.Shutdown();
+            return;
+        }
+
+        if (Arg("--select") is { } select)
+            vm.Selected = vm.Rows.FirstOrDefault(r => r.Title.Contains(select, StringComparison.Ordinal));
+        if (args.Contains("--include") && vm.Selected is not null) vm.DecisionInclude = true;
+        if (Arg("--toggle") is { } toggle && vm.Rows.FirstOrDefault(r => r.Title.Contains(toggle, StringComparison.Ordinal)) is { } row)
+            vm.ToggleIncludeCommand.Execute(row);
+        if (Arg("--common") is { } common) vm.CommonText = common.Replace("\\n", "\n");
+        if (Arg("--tab") is { } tab) LeftTabs.SelectedIndex = int.Parse(tab);
+        await Task.Delay(1500);
+        // 詳細パネルの下の編集欄まで写るよう縦に伸ばす
+        Height = args.Contains("--compact") ? 900 : 1500;
+        await Task.Delay(1500);
+        UpdateLayout();
+        if (args.Contains("--detail-bottom")) DetailScroll.ScrollToEnd();
+        await Task.Delay(300);
+        Render(this, path);
+        Application.Current.Shutdown();
+    }
+
+    static void Render(Window window, string path)
+    {
+        window.UpdateLayout();
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var content = (FrameworkElement)window.Content;
+        var bmp = new RenderTargetBitmap((int)(content.ActualWidth * dpi.DpiScaleX), (int)(content.ActualHeight * dpi.DpiScaleY),
+            dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        bmp.Render(content);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+
+    void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = YmmpFrom(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (YmmpFrom(e) is { } path) await ViewModel.LoadAsync(path, rescan: true);
+    }
+
+    static string? YmmpFrom(DragEventArgs e) =>
+        e.Data.GetData(DataFormats.FileDrop) is string[] files
+            ? files.FirstOrDefault(f => f.EndsWith(".ymmp", StringComparison.OrdinalIgnoreCase))
+            : null;
+}

@@ -1,0 +1,20 @@
+<Application x:Class="MaterialManager.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!--
+                    ブランドカラー: 青緑。MD パレットの Teal 500 (#009688) は白文字・白背景どちらとも
+                    コントラストが足りない（3.7:1）ため、Teal 700 (#00796B) を基準にする（白とは 5.3:1）。
+                    補助色は注意喚起用の Amber。前景色はテーマが背景に合わせて白/黒を決める。
+                -->
+                <materialDesign:CustomColorTheme BaseTheme="Light" PrimaryColor="#00796B" SecondaryColor="#FFB300" />
+                <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesign3.Defaults.xaml" />
+                <ResourceDictionary Source="Themes/AppTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
