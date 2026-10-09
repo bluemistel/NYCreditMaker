@@ -116,6 +116,16 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void 一般の表記方式からリンクで書式_出力のページへ移る()
+    {
+        var vm = new SettingsViewModel(DefaultConfig());
+        vm.GoToPageCommand.Execute("6");
+        Assert.Equal("書式・出力", vm.Pages[vm.PageIndex].Title);
+        vm.GoToPageCommand.Execute("2");
+        Assert.Equal("配布元ルール", vm.Pages[vm.PageIndex].Title);
+    }
+
+    [Fact]
     public void 設定画面から保存すると元のconfig_jsonを一度だけ残す()
     {
         var dir = Path.Combine(Path.GetTempPath(), "mm-settings-" + Guid.NewGuid().ToString("N"));

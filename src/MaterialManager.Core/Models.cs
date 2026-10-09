@@ -58,10 +58,16 @@ public sealed record CastEntry(
     /// <summary>キャスト欄に出す名前</summary>
     string DisplayName,
     bool IsExcluded,
-    bool HasOverride)
+    bool HasOverride,
+    /// <summary>規約で決められた表記（あればキャスト欄にこの文をそのまま載せる）</summary>
+    string? CreditText = null,
+    /// <summary>キャラクター自体の作品ID（親作品IDにだけ入れる）</summary>
+    IReadOnlyList<string>? ContentIds = null)
 {
     /// <summary>合成音声ソフトが分からず、入力が必要</summary>
-    public bool NeedsInput => !IsExcluded && Engine.Length == 0;
+    public bool NeedsInput => !IsExcluded && Engine.Length == 0 && CreditText is null;
+
+    public IReadOnlyList<string> Ids => ContentIds ?? [];
 }
 
 public sealed record TimelineInfo(string Name, bool IsUsed);

@@ -8,7 +8,30 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>YMM4MaterialManager</AssemblyName>
     <RootNamespace>MaterialManager.App</RootNamespace>
+    <!-- resources/icon.png から tools/make_icon.py で作ったもの -->
+    <ApplicationIcon>..\..\resources\icon.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!--
+    単体 exe（.NET のインストール不要）: dotnet publish src/MaterialManager.App -c Release -r win-x64 -o publish
+    -r でランタイムを指定したときだけ有効にする（通常のビルド・テストには影響しない）
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- WPF のネイティブ DLL も exe に含める（初回起動時に一時フォルダへ展開される） -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <!-- 参照先（MaterialManager.Core）の .pdb も出力しない -->
+    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ウィンドウのタイトルバー・タスクバー用 -->
+    <Resource Include="..\..\resources\icon.ico" Link="icon.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MaterialManager.Core\MaterialManager.Core.csproj" />

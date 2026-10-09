@@ -173,7 +173,8 @@ public sealed class ConfigStore
     /// <summary>キャラクターの上書きを設定する。全項目が空なら削除</summary>
     public void SetCast(string characterName, CastOverride? ov)
     {
-        if (ov is null || (ov.Engine is null && ov.VoiceName is null && ov.Exclude is null))
+        if (ov is null || (ov.Engine is null && ov.VoiceName is null && ov.Exclude is null
+                           && ov.CreditText is null && (ov.ContentIds is null || ov.ContentIds.Count == 0)))
             Edits.Cast.Remove(characterName);
         else
             Edits.Cast[characterName] = ov;

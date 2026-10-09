@@ -185,6 +185,26 @@ public sealed class CastRow : ObservableObject
         set { if (value == entry.IsExcluded) onEdit(this, o => o.Exclude = value ? null : true); }
     }
 
+    /// <summary>規約で決められた表記（例: VOICEVOX:冥鳴ひまり）。入れるとソフト名・記載名の代わりにこの文を載せる</summary>
+    public string CreditText
+    {
+        get => entry.CreditText ?? "";
+        set { if (Blank(value) != entry.CreditText) onEdit(this, o => o.CreditText = Blank(value)); }
+    }
+
+    public bool HasCreditText => entry.CreditText is not null;
+
+    /// <summary>キャラクター自体の作品ID（親作品IDにだけ入れる）。URL を貼っても ID だけ取り出す</summary>
+    public string Ids
+    {
+        get => string.Join(" ", entry.Ids);
+        set
+        {
+            var ids = ContentIds.Extract(value).Distinct().ToList();
+            if (!ids.SequenceEqual(entry.Ids)) onEdit(this, o => o.ContentIds = ids.Count > 0 ? ids : null);
+        }
+    }
+
     static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
 

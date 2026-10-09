@@ -94,7 +94,7 @@ public sealed class SettingsViewModel : ObservableObject
         (header, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem) =
             (f.Header, f.Bullet, f.Item, f.Summary, f.GroupHeader, f.GroupBullet, f.GroupItem);
         foreach (var o in raw.Outputs)
-            Outputs.Add(new OutputSetting { Name = o.Name, File = o.File, MaxLength = o.MaxLength, TotalMaxLength = o.TotalMaxLength, AuthorPrefix = o.AuthorPrefix });
+            Outputs.Add(new OutputSetting { Name = o.Name, File = o.File, MaxLength = o.MaxLength, TotalMaxLength = o.TotalMaxLength, AuthorPrefix = o.AuthorPrefix, CountAsHtml = o.EffectiveCountAsHtml });
 
         // フォルダ
         ymm4Directory = raw.Ymm4Directory;
@@ -141,7 +141,11 @@ public sealed class SettingsViewModel : ObservableObject
         BrowseYmm4Command = new RelayCommand(() => { if (PickFolder?.Invoke(Ymm4Directory) is { } d) Ymm4Directory = d; });
         AddOutputCommand = new RelayCommand(() => Outputs.Add(new OutputSetting { Name = "新しい出力先", File = $"credit_{Outputs.Count + 1}.txt" }));
         RemoveOutputCommand = new RelayCommand(p => { if (p is OutputSetting o) Outputs.Remove(o); });
+        GoToPageCommand = new RelayCommand(p => { if (int.TryParse(p?.ToString(), out var i)) PageIndex = i; });
     }
+
+    /// <summary>ほかのページへのリンク（パラメーターはページ番号）</summary>
+    public ICommand GoToPageCommand { get; }
 
     // ===== 一般
     string selfAuthorsText, defaultSelfLabel, alwaysUsedTimelinesText, defaultDisplay;
@@ -307,8 +311,7 @@ public sealed class SettingsViewModel : ObservableObject
         foreach (var o in Outputs)
         {
             if (string.IsNullOrWhiteSpace(o.Name) || string.IsNullOrWhiteSpace(o.File)) errors.Add("書式・出力: 出力先の名前とファイル名は必須です");
-            if (o.MaxLength is <= 0 || o.TotalMaxLength is <= 0) errors.Add($"書式・出力: {o.Name} の文字数は 1 以上にしてください");
-        }
+            if (o.MaxLength is <= 0 || o.TotalMaxLength is <= 0) errors.Add($"書式・出力: {o.Name} の文字数は 1 以上にしてください");        }
         foreach (var dup in Outputs.GroupBy(o => o.File.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             errors.Add($"書式・出力: ファイル名「{dup.Key}」が重複しています");
         if (!ItemFormat.Contains("{title}")) errors.Add("書式・出力: 1素材1行の書式に {title} がありません");
@@ -375,6 +378,7 @@ public sealed class SettingsViewModel : ObservableObject
             MaxLength = o.MaxLength,
             TotalMaxLength = o.TotalMaxLength,
             AuthorPrefix = o.AuthorPrefix,
+            CountAsHtml = o.CountAsHtml,
         }).ToList();
 
         c.Ymm4Directory = Ymm4Directory.Trim();
@@ -517,6 +521,7 @@ public sealed class OutputSetting : ObservableObject
 {
     string name = "", file = "", authorPrefix = "@";
     int? maxLength, totalMaxLength;
+    bool countAsHtml;
     public string Name { get => name; set => Set(ref name, value); }
     public string File { get => file; set => Set(ref file, value); }
     /// <summary>クレジット文だけの目安（超えたら短縮）</summary>
@@ -525,6 +530,8 @@ public sealed class OutputSetting : ObservableObject
     public int? TotalMaxLength { get => totalMaxLength; set => Set(ref totalMaxLength, value); }
     /// <summary>作者名の前の記号（YouTube は全角 ＠）</summary>
     public string AuthorPrefix { get => authorPrefix; set => Set(ref authorPrefix, value); }
+    /// <summary>HTML に変換した後の文字数で数える（ニコニコ: 改行 → &lt;br&gt;、&amp; → &amp;amp; など）</summary>
+    public bool CountAsHtml { get => countAsHtml; set => Set(ref countAsHtml, value); }
 }
 
 public sealed class PathSetting(string path) : ObservableObject

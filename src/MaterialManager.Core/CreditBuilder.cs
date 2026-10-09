@@ -26,8 +26,9 @@ public sealed class CreditText
     public string CommonText { get; init; } = "";
     /// <summary>共通記入欄＋クレジット文（コピー・ファイル出力に使う）</summary>
     public string Combined => CommonText.Length > 0 ? CommonText + Separator + Text : Text;
-    public int CommonLength => CreditBuilder.Count(CommonText);
-    public int TotalLength => CreditBuilder.Count(Combined);
+    public int CommonLength => Profile.Count(CommonText);
+    public int SeparatorLength => Profile.Count(Separator);
+    public int TotalLength => Profile.Count(Combined);
     /// <summary>短縮のために表記方式を切り替えた作者</summary>
     public List<string> Shortened { get; init; } = [];
 }
@@ -120,14 +121,21 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             Engine: o?.Engine ?? ymm4Engine,
             DisplayName: o?.VoiceName ?? ymm4Name,
             IsExcluded: o?.Exclude == true,
-            HasOverride: o is not null);
+            HasOverride: o is not null,
+            CreditText: string.IsNullOrWhiteSpace(o?.CreditText) ? null : o.CreditText.Trim(),
+            ContentIds: o?.ContentIds);
     }).ToList();
 
-    /// <summary>キャスト欄（エンジンごとに「CeVIO AI さとうささら/すずきつづみ」）</summary>
+    /// <summary>
+    /// キャスト欄（エンジンごとに「CeVIO AI さとうささら/すずきつづみ」）。
+    /// 規約の表記があるキャラクターはまとめずに、その文をそのまま1行にする（例: VOICEVOX:冥鳴ひまり）
+    /// </summary>
     public List<string> BuildCast(IEnumerable<CastMember> cast) =>
         ResolveCast(cast).Where(e => !e.IsExcluded)
-            .GroupBy(e => e.Engine)
-            .Select(g => (g.Key.Length > 0 ? g.Key + " " : "") + string.Join("/", g.Select(e => e.DisplayName).Distinct()))
+            .GroupBy(e => e.CreditText is { } t ? (Fixed: true, Key: t) : (Fixed: false, Key: e.Engine))
+            .Select(g => g.Key.Fixed
+                ? g.Key.Key
+                : (g.Key.Key.Length > 0 ? g.Key.Key + " " : "") + string.Join("/", g.Select(e => e.DisplayName).Distinct()))
             .ToList();
 
     SourceRule? Source(string author) => config.Sources.FirstOrDefault(s => s.Name == author);
@@ -146,7 +154,7 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
     public CreditText BuildText(List<CreditLine> lines, List<string> cast, OutputProfile profile, string commonText = "")
     {
         // クレジット文の上限は、目安（MaxLength）と「概要欄の上限 − 共通記入欄」の小さい方
-        var commonCost = commonText.Length > 0 ? Count(commonText) + Count(CreditText.Separator) : 0;
+        var commonCost = commonText.Length > 0 ? profile.Count(commonText) + profile.Count(CreditText.Separator) : 0;
         int? limit = profile.MaxLength;
         if (profile.TotalMaxLength is { } total)
             limit = Math.Min(limit ?? int.MaxValue, Math.Max(0, total - commonCost));
@@ -157,7 +165,7 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
 
         var shortened = new List<string>();
         var text = Render(lines, cast, modes, profile);
-        while (limit is { } max && Count(text) > max)
+        while (limit is { } max && profile.Count(text) > max)
         {
             var candidate = lines.Where(l => l.Author is not null && !l.IsSelf && (Source(l.Author)?.AllowShorten ?? true))
                 .GroupBy(l => (l.Category, l.Author!))
@@ -171,7 +179,7 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             shortened.Add($"{candidate.Key.Category}/{candidate.Key.Item2}→{ModeLabel(modes[candidate.Key])}");
             text = Render(lines, cast, modes, profile);
         }
-        return new CreditText { Profile = profile, Text = text, Length = Count(text), Shortened = shortened, CommonText = commonText };
+        return new CreditText { Profile = profile, Text = text, Length = profile.Count(text), Shortened = shortened, CommonText = commonText };
     }
 
     static string ModeLabel(DisplayMode m) => m switch
@@ -182,8 +190,22 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
         _ => "個別",
     };
 
-    /// <summary>改行も1文字として数える（ニコニコの概要欄は改行も文字数に含まれるため安全側）</summary>
-    public static int Count(string text) => text.Replace("\r", "").Length;
+    /// <summary>
+    /// 文字数を数える。CRLF も改行1つとする。html なら HTML に変換した後の文字数
+    /// （ニコニコの概要欄: 改行 → &lt;br&gt; で4文字、&amp; → &amp;amp; で5文字、&lt; &gt; → &amp;lt; &amp;gt; で4文字）
+    /// </summary>
+    public static int Count(string text, bool html = false)
+    {
+        var plain = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        if (!html) return plain.Length;
+        return plain.Sum(c => c switch
+        {
+            '\n' => 4,
+            '&' => 5,
+            '<' or '>' => 4,
+            _ => 1,
+        });
+    }
 
     string Render(List<CreditLine> lines, List<string> cast, Dictionary<(string, string), DisplayMode> modes, OutputProfile profile)
     {
@@ -249,11 +271,14 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
     }
 
     /// <summary>親作品登録用のID一覧（スペース区切り）。自作・非表示分類も含め、出力対象外にしたもの以外は全部。</summary>
-    public string BuildIdList(IEnumerable<ResolvedMaterial> materials, string projectPath)
+    /// <param name="cast">キャラクター自体の作品ID（キャスト欄に載せるキャラクターのもの）を先頭に入れる</param>
+    public string BuildIdList(IEnumerable<ResolvedMaterial> materials, string projectPath, IEnumerable<CastEntry>? cast = null)
     {
-        var ids = materials.Where(m => m.Status != ResolveStatus.Excluded)
+        var castIds = (cast ?? []).Where(c => !c.IsExcluded).SelectMany(c => c.Ids);
+        var materialIds = materials.Where(m => m.Status != ResolveStatus.Excluded)
             .OrderBy(m => config.CategoryOrder.IndexOf(m.Category) is var i && i >= 0 ? i : int.MaxValue)
-            .SelectMany(m => m.ContentIds)
+            .SelectMany(m => m.ContentIds);
+        var ids = castIds.Concat(materialIds)
             .Concat(PinnedFor(projectPath).SelectMany(p => p.ContentIds))
             .Distinct();
         return string.Join(" ", ids);

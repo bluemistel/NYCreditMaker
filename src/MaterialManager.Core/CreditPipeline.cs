@@ -53,6 +53,7 @@ public static class CreditPipeline
         var builder = new CreditBuilder(config, env.Application);
         var lines = builder.BuildLines(materials, scan.ProjectPath);
         var cast = builder.BuildCast(scan.Cast);
+        var castEntries = builder.ResolveCast(scan.Cast);
         var commonText = config.Projects
             .Where(p => scan.ProjectPath.Contains(p.ProjectPattern, StringComparison.OrdinalIgnoreCase))
             .Select(p => p.CommonText).LastOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? "";
@@ -62,9 +63,9 @@ public static class CreditPipeline
             Materials = materials,
             Lines = lines,
             Texts = config.Outputs.Select(o => builder.BuildText(lines, cast, o, commonText)).ToList(),
-            Cast = builder.ResolveCast(scan.Cast),
+            Cast = castEntries,
             CommonText = commonText,
-            IdList = builder.BuildIdList(materials, scan.ProjectPath),
+            IdList = builder.BuildIdList(materials, scan.ProjectPath, castEntries),
             Environment = env,
         };
     }

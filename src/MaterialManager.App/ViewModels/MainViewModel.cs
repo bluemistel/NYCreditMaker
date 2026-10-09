@@ -442,7 +442,7 @@ public sealed class MainViewModel : ObservableObject
                 CopyText = t.Combined,
                 HasCommon = hasCommon,
                 Summary = $"{t.TotalLength:N0}{(total is { } tm ? " / " + tm.ToString("N0") : "")} 文字",
-                Detail = (hasCommon ? $"共通記入欄 {t.CommonLength:N0} ＋ 区切り {CreditBuilder.Count(CreditText.Separator)} ＋ {credit}" : credit)
+                Detail = (hasCommon ? $"共通記入欄 {t.CommonLength:N0} ＋ 区切り {t.SeparatorLength} ＋ {credit}" : credit)
                          + (t.Shortened.Count > 0 ? "　自動短縮: " + string.Join("、", t.Shortened) : ""),
                 MeterLength = total is null ? t.Length : t.TotalLength,
                 MeterMax = total ?? max,
@@ -522,7 +522,14 @@ public sealed class MainViewModel : ObservableObject
     void OnCastEdited(CastRow row, Action<CastOverride> change)
     {
         var current = store.Edits.Cast.GetValueOrDefault(row.CharacterName);
-        var ov = new CastOverride { Engine = current?.Engine, VoiceName = current?.VoiceName, Exclude = current?.Exclude };
+        var ov = new CastOverride
+        {
+            Engine = current?.Engine,
+            VoiceName = current?.VoiceName,
+            Exclude = current?.Exclude,
+            CreditText = current?.CreditText,
+            ContentIds = current?.ContentIds,
+        };
         change(ov);
         store.SetCast(row.CharacterName, ov);
         Application.Current.Dispatcher.BeginInvoke(() => SaveAndRefresh("キャラクターの設定を保存しました"), DispatcherPriority.Background);

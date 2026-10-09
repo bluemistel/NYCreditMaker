@@ -81,8 +81,8 @@ public sealed class CreditConfig
 
     public List<OutputProfile> Outputs { get; set; } =
     [
-        new() { Name = "ニコニコ", File = "credit_nico.txt", MaxLength = 1000, TotalMaxLength = 1200, AuthorPrefix = "@" },
-        new() { Name = "YouTube", File = "credit_youtube.txt", MaxLength = 5000, TotalMaxLength = 5000, AuthorPrefix = "＠" },
+        new() { Name = "ニコニコ", File = "credit_nico.txt", MaxLength = 1000, TotalMaxLength = 1200, AuthorPrefix = "@", CountAsHtml = true },
+        new() { Name = "YouTube", File = "credit_youtube.txt", MaxLength = 5000, TotalMaxLength = 5000, AuthorPrefix = "＠", CountAsHtml = false },
     ];
 
     public static readonly JsonSerializerOptions JsonOptions = new()
@@ -184,6 +184,12 @@ public sealed class CastOverride
     public string? VoiceName { get; set; }
     /// <summary>キャスト欄に載せない</summary>
     public bool? Exclude { get; set; }
+    /// <summary>
+    /// 規約で決められた表記（例: VOICEVOX:冥鳴ひまり）。指定するとソフトごとにまとめず、この文をそのまま1行で載せる
+    /// </summary>
+    public string? CreditText { get; set; }
+    /// <summary>キャラクター自体の作品ID（二次創作ガイドラインなど）。クレジット文には出さず、親作品IDにだけ入れる</summary>
+    public List<string>? ContentIds { get; set; }
 }
 
 /// <summary>素材の条件。指定した項目すべてに一致したら該当（正規表現は大文字小文字を区別しない）</summary>
@@ -256,4 +262,16 @@ public sealed class OutputProfile
     public int? TotalMaxLength { get; set; }
     /// <summary>作者名の前に付ける記号。YouTube では半角 @ がメンション扱いになるので全角 ＠ など</summary>
     public string AuthorPrefix { get; set; } = "@";
+    /// <summary>
+    /// HTML に変換した後の文字数で数えるか。ニコニコは改行を &lt;br&gt;、&amp; &lt; &gt; を &amp;amp; &amp;lt; &amp;gt; に
+    /// 変換してから数える。未指定なら名前かファイル名に「ニコニコ」か「nico」を含む出力先だけ true
+    /// </summary>
+    public bool? CountAsHtml { get; set; }
+
+    public bool EffectiveCountAsHtml => CountAsHtml
+        ?? (Name.Contains("ニコニコ", StringComparison.Ordinal) || Name.Contains("nico", StringComparison.OrdinalIgnoreCase)
+            || File.Contains("nico", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>この出力先の数え方での文字数</summary>
+    public int Count(string text) => CreditBuilder.Count(text, EffectiveCountAsHtml);
 }

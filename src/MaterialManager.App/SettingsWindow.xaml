@@ -4,7 +4,7 @@
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:vm="clr-namespace:MaterialManager.App.ViewModels"
         xmlns:controls="clr-namespace:MaterialManager.App.Controls"
-        Title="設定 - YMM4 素材クレジット管理" Width="1180" Height="820" MinWidth="900" MinHeight="600"
+        Title="設定 - YMM4 素材クレジット管理" Icon="pack://application:,,,/YMM4MaterialManager;component/icon.ico" Width="1180" Height="820" MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterOwner"
         FontFamily="{StaticResource App.Font.Body}" FontSize="13"
         Background="{StaticResource App.Brush.Background}" Foreground="{StaticResource App.Brush.Text}"
@@ -186,6 +186,11 @@
                                       DisplayMemberPath="Label" SelectedValuePath="Key" SelectedValue="{Binding DefaultDisplay}"
                                       materialDesign:HintAssist.Hint="既定の表記方式" Width="380" HorizontalAlignment="Left"
                                       materialDesign:HintAssist.HelperText="配布元ルールで表記方式を決めていない制作者に使います" />
+                            <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,30,0,18" TextWrapping="Wrap">
+                                <Run Text="ここで選ぶのは、どの表記方式を使うかだけです。各表記方式の書式（1行の形・「ほか」の形・見出しと箇条書き）は" />
+                                <Hyperlink Command="{Binding GoToPageCommand}" CommandParameter="6" Foreground="{DynamicResource MaterialDesign.Brush.Primary}">書式・出力</Hyperlink><Run Text="で、制作者ごとの表記方式は" />
+                                <Hyperlink Command="{Binding GoToPageCommand}" CommandParameter="2" Foreground="{DynamicResource MaterialDesign.Brush.Primary}">配布元ルール</Hyperlink><Run Text="で詳しく設定できます。" />
+                            </TextBlock>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -465,6 +470,14 @@
                                     <DataGridTextColumn Header="クレジットの目安" Binding="{Binding MaxLength, TargetNullValue=''}" Width="120" ElementStyle="{StaticResource Cell}" />
                                     <DataGridTextColumn Header="概要欄の上限" Binding="{Binding TotalMaxLength, TargetNullValue=''}" Width="110" ElementStyle="{StaticResource Cell}" />
                                     <DataGridTextColumn Header="作者の前の記号" Binding="{Binding AuthorPrefix, UpdateSourceTrigger=PropertyChanged}" Width="120" ElementStyle="{StaticResource MonoCell}" />
+                                    <DataGridTemplateColumn Header="HTML で数える" Width="120" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}" IsChecked="{Binding CountAsHtml, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Left"
+                                                              ToolTip="改行を &lt;br&gt;（4文字）、&amp; を &amp;amp;（5文字）、&lt; &gt; を &amp;lt; &amp;gt;（4文字）として数えます。ニコニコはこの数え方です" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTemplateColumn Width="50" IsReadOnly="True">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -478,7 +491,7 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                             <TextBlock Style="{StaticResource App.Text.Caption}" Margin="20,8,20,4"
-                                       Text="クレジットの目安と概要欄の上限（共通記入欄＋クレジット文）のどちらかを超えると、クレジット文を自動で短縮します。空欄なら制限なし。YouTube は半角 @ がメンション扱いになるので全角 ＠ がおすすめです。" />
+                                       Text="クレジットの目安と概要欄の上限（共通記入欄＋クレジット文）のどちらかを超えると、クレジット文を自動で短縮します。空欄なら制限なし。YouTube は半角 @ がメンション扱いになるので全角 ＠ がおすすめです。「HTML で数える」は改行を &lt;br&gt;（4文字）、&amp; を &amp;amp;（5文字）、&lt; &gt; を &amp;lt; &amp;gt;（4文字）として数えます（ニコニコの投稿画面と同じ数え方）。" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

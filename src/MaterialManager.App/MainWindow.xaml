@@ -4,7 +4,7 @@
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:vm="clr-namespace:MaterialManager.App.ViewModels"
         xmlns:controls="clr-namespace:MaterialManager.App.Controls"
-        Title="{Binding WindowTitle}" Width="1500" Height="950" MinWidth="1000" MinHeight="640"
+        Title="{Binding WindowTitle}" Icon="pack://application:,,,/YMM4MaterialManager;component/icon.ico" Width="1500" Height="950" MinWidth="1000" MinHeight="640"
         FontFamily="{StaticResource App.Font.Body}" FontSize="13"
         Background="{StaticResource App.Brush.Background}"
         Foreground="{StaticResource App.Brush.Text}"
@@ -225,7 +225,7 @@
                             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,12,16,8">
                                 <materialDesign:PackIcon Kind="InformationOutline" Foreground="{StaticResource App.Brush.TextHint}" VerticalAlignment="Top" Margin="0,1,8,0" />
                                 <TextBlock Style="{StaticResource App.Text.Caption}" MaxWidth="760"
-                                           Text="カスタムボイスは音声ファイルなので、YMM4 の設定からは生成元の合成音声ソフトが分かりません。キャスト欄に出す合成音声ソフトと記載名を入力してください（キャラクター名で全プロジェクト共通に保存されます）。" />
+                                           Text="カスタムボイスは音声ファイルなので、YMM4 の設定からは生成元の合成音声ソフトが分かりません。キャスト欄に出す合成音声ソフトと記載名を入力してください。規約で表記が決められている場合（例: VOICEVOX:冥鳴ひまり）は「規約の表記」に入れると、その文をそのまま1行で載せます。キャラクター自体の作品ID（二次創作ガイドラインなど）はクレジット文には出さず、親作品IDにだけ入ります（どれもキャラクター名で全プロジェクト共通に保存されます）。" />
                             </StackPanel>
                             <DataGrid ItemsSource="{Binding CastRows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                                       GridLinesVisibility="None" BorderThickness="0" Background="Transparent" CanUserResizeRows="False"
@@ -259,16 +259,45 @@
                                     <DataGridTemplateColumn Header="合成音声ソフト" Width="190">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <ComboBox IsEditable="True" Text="{Binding Engine, UpdateSourceTrigger=LostFocus}"
+                                                <ComboBox x:Name="engine" IsEditable="True" Text="{Binding Engine, UpdateSourceTrigger=LostFocus}"
                                                           ItemsSource="{x:Static vm:MainViewModel.VoiceEngines}"
                                                           materialDesign:HintAssist.Hint="例: A.I.VOICE2" />
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding HasCreditText}" Value="True">
+                                                        <Setter TargetName="engine" Property="Opacity" Value="0.45" />
+                                                        <Setter TargetName="engine" Property="ToolTip" Value="規約の表記を入れているので使いません" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="記載名" Width="170">
+                                    <DataGridTemplateColumn Header="記載名" Width="150">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=LostFocus}" materialDesign:HintAssist.Hint="キャスト欄に出す名前" />
+                                                <TextBox x:Name="name" Text="{Binding DisplayName, UpdateSourceTrigger=LostFocus}" materialDesign:HintAssist.Hint="キャスト欄に出す名前" />
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding HasCreditText}" Value="True">
+                                                        <Setter TargetName="name" Property="Opacity" Value="0.45" />
+                                                        <Setter TargetName="name" Property="ToolTip" Value="規約の表記を入れているので使いません" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="規約の表記" Width="200">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBox Text="{Binding CreditText, UpdateSourceTrigger=LostFocus}" materialDesign:HintAssist.Hint="例: VOICEVOX:冥鳴ひまり"
+                                                         ToolTip="入れるとソフト名・記載名の代わりに、この文をそのまま1行で載せます" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="作品ID（親作品のみ）" Width="150">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBox Text="{Binding Ids, UpdateSourceTrigger=LostFocus}" materialDesign:HintAssist.Hint="例: nc310893"
+                                                         FontFamily="{StaticResource App.Font.Mono}"
+                                                         ToolTip="キャラクター自体の作品ID（二次創作ガイドラインなど）。クレジット文には出さず、親作品IDにだけ入れます。URL を貼っても ID だけ取り出します" />
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
