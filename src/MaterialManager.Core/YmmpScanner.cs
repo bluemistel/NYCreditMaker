@@ -41,12 +41,16 @@ public static partial class YmmpScanner
 
         if (root.TryGetProperty("Timelines", out var timelines))
         {
-            var used = ReachableTimelines(timelines, options);
+            var used = ReachableTimelines(timelines, options.AlwaysUsedTimelines);
+            // 「使用扱いにするシーン」を除いた、メインからだけでたどれるシーン（プロジェクト設定の画面で区別する）
+            var fromMain = options.AlwaysUsedTimelines.Count == 0 ? used : ReachableTimelines(timelines, []);
+            var first = true;
             foreach (var tl in timelines.EnumerateArray())
             {
                 var id = tl.GetProperty("ID").GetString() ?? "";
                 var name = tl.TryGetProperty("Name", out var n) ? n.GetString() ?? "" : "";
-                result.Timelines.Add(new TimelineInfo(name, used.Contains(id)));
+                result.Timelines.Add(new TimelineInfo(name, used.Contains(id), IsMain: first, UsedFromMain: fromMain.Contains(id)));
+                first = false;
                 var hiddenLayers = HiddenLayers(tl);
                 if (!tl.TryGetProperty("Items", out var items)) continue;
                 foreach (var item in items.EnumerateArray())
@@ -90,8 +94,8 @@ public static partial class YmmpScanner
         return result;
     }
 
-    /// <summary>先頭のタイムライン（メイン）から、表示中のシーンアイテムでたどれるタイムライン</summary>
-    static HashSet<string> ReachableTimelines(JsonElement timelines, ScanOptions options)
+    /// <summary>先頭のタイムライン（メイン）と alwaysUsed のシーンから、表示中のシーンアイテムでたどれるタイムライン</summary>
+    static HashSet<string> ReachableTimelines(JsonElement timelines, IReadOnlyCollection<string> alwaysUsed)
     {
         var refs = new Dictionary<string, List<string>>();
         string? rootId = null;
@@ -115,7 +119,7 @@ public static partial class YmmpScanner
         {
             var id = tl.GetProperty("ID").GetString() ?? "";
             var name = tl.TryGetProperty("Name", out var n) ? n.GetString() ?? "" : "";
-            if (id == rootId || options.AlwaysUsedTimelines.Contains(name)) queue.Enqueue(id);
+            if (id == rootId || alwaysUsed.Contains(name)) queue.Enqueue(id);
         }
         while (queue.TryDequeue(out var id))
         {

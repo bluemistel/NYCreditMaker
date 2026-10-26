@@ -71,7 +71,7 @@ public sealed class SettingsViewModelTests
         var vm = new SettingsViewModel(DefaultConfig());
         var s = vm.Sources.Single(x => x.Name == "いらすとや");
         s.Display = "grouped";
-        s.DisplayByCategoryText = "画像: summary\n動画: 制作者名のみ";
+        s.DisplayByCategoryText = "画像: summary\n動画: 制作者名のみ\nBGM: 作品IDのみ";
         s.AllowShorten = false;
         s.AliasesText = "みんちり, みんちりえ様FV";
 
@@ -79,6 +79,7 @@ public sealed class SettingsViewModelTests
         Assert.Equal(DisplayMode.Grouped, rule.Display);
         Assert.Equal(DisplayMode.Summary, rule.DisplayByCategory["画像"]);
         Assert.Equal(DisplayMode.AuthorOnly, rule.DisplayByCategory["動画"]);
+        Assert.Equal(DisplayMode.IdsOnly, rule.DisplayByCategory["BGM"]);
         Assert.False(rule.AllowShorten);
         Assert.Equal(["みんちり", "みんちりえ様FV"], rule.Aliases);
         Assert.Empty(vm.Validate());
@@ -113,6 +114,65 @@ public sealed class SettingsViewModelTests
         Assert.Contains("・放送室のマイク＠Sotheiフリー素材", preview);
         Assert.Contains("・ノアの箱舟ほか＠いらすとや", preview);
         Assert.Contains("みんちりのfanbox\n・レトロな図書室（日中）", preview);
+    }
+
+    [Fact]
+    public void ルールの無いプロジェクトの作者も並べ変えたときだけ保存する()
+    {
+        var vm = new SettingsViewModel(DefaultConfig(), projectAuthors: ["みんちりえ", "いらすとや", "Sotheiフリー素材", "みんちりえ"]);
+
+        var detected = vm.Sources.Where(s => s.IsDetected).Select(s => s.Name).ToList();
+        Assert.Equal(["Sotheiフリー素材", "みんちりえ"], detected);
+        Assert.Contains("未登録", vm.Sources.Single(s => s.Name == "みんちりえ").Summary);
+
+        // 変えていなければ保存しない
+        Assert.DoesNotContain(vm.ToConfig().Sources, s => s.Name == "みんちりえ");
+
+        var minchirie = vm.Sources.Single(s => s.Name == "みんちりえ");
+        minchirie.Display = "grouped";
+        Assert.DoesNotContain("未登録", minchirie.Summary);
+        var saved = vm.ToConfig().Sources;
+        Assert.Equal(DisplayMode.Grouped, saved.Single(s => s.Name == "みんちりえ").Display);
+        Assert.DoesNotContain(saved, s => s.Name == "Sotheiフリー素材");
+        Assert.Empty(vm.Validate());
+    }
+
+    [Fact]
+    public void 別名で登録済みの作者と自分の名義は並べない()
+    {
+        var raw = DefaultConfig();
+        raw.Sources[0].Aliases = ["効果音ラボ様"];
+        raw.SelfAuthors = ["自分"];
+        var vm = new SettingsViewModel(raw, projectAuthors: ["効果音ラボ様", "自分"]);
+
+        Assert.DoesNotContain(vm.Sources, s => s.IsDetected);
+    }
+
+    [Fact]
+    public void 右クリックメニューからどの表の行も削除できる()
+    {
+        var raw = DefaultConfig();
+        raw.Works["nc1234567"] = new WorkInfo { Title = "作品" };
+        raw.Pinned.Add(new PinnedItem { Category = "MMD", Title = "モデル" });
+        var vm = new SettingsViewModel(raw);
+
+        Assert.True(vm.RemoveRow(vm.Works.Single()));
+        Assert.True(vm.RemoveRow(vm.Pinned.Single()));
+        Assert.False(vm.RemoveRow("関係ないもの"));
+        Assert.Empty(vm.ToConfig().Works);
+        Assert.Empty(vm.ToConfig().Pinned);
+    }
+
+    [Fact]
+    public void 分類の見出しの書式がプレビューと設定に反映される()
+    {
+        var vm = new SettingsViewModel(DefaultConfig()) { CategoryHeader = "■{category}" };
+        Assert.Contains("■画像\n", vm.Preview);
+        Assert.Equal("■{category}", vm.ToConfig().Format.CategoryHeader);
+        Assert.Empty(vm.Validate());
+
+        vm.CategoryHeader = "■画像";
+        Assert.Contains(vm.Validate(), e => e.Contains("{category}"));
     }
 
     [Fact]

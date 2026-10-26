@@ -75,6 +75,13 @@
                             <TextBlock Text="再読込" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource App.AppBarButton}" Click="OnOpenProjectSetup" IsEnabled="{Binding HasProject}"
+                            ToolTip="このプロジェクトで素材に含めるシーンと、キャラクターの入力状況の確認">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="FileDocumentEditOutline" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="プロジェクト設定" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource App.AppBarButton}" Click="OnOpenSettings" ToolTip="配布元ルール・分類・書式・出力先などの設定（Ctrl+,）">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Kind="FileCogOutline" VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -218,7 +225,16 @@
                         <TabItem.Header>
                             <StackPanel Orientation="Horizontal">
                                 <materialDesign:PackIcon Kind="AccountVoice" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Text="{Binding DataContext.CastTabLabel, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <TextBlock Text="{Binding DataContext.CastTabLabel, RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Center" />
+                                <!-- 合成音声ソフトが分からないキャラクターがいればバッジで知らせる -->
+                                <Border CornerRadius="9" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Background="{StaticResource App.Brush.Status.Unresolved}"
+                                        Visibility="{Binding DataContext.HasCastNeedsInput, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
+                                        ToolTip="合成音声ソフトの入力が必要なキャラクターがいます">
+                                    <TextBlock Foreground="White" FontSize="11" FontWeight="SemiBold">
+                                        <Run Text="要入力 " /><Run Text="{Binding DataContext.CastNeedsInput, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}" />
+                                    </TextBlock>
+                                </Border>
                             </StackPanel>
                         </TabItem.Header>
                         <DockPanel>

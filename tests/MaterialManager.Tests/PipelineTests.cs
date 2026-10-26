@@ -86,6 +86,26 @@ public sealed class PipelineTests : IDisposable
         r.Materials.Single(m => Path.GetFileName(m.Source.Key).Contains(fileNamePart));
 
     [Fact]
+    public void プロジェクトごとに選んだシーンの素材は使用扱いになりメインからの使用と区別できる()
+    {
+        var config = Config();
+        config.Projects.Add(new ProjectRule { ProjectPattern = ymmp, AlwaysUsedTimelines = ["シーン2"] });
+
+        var r = CreditPipeline.Run(config, ymmp);
+
+        Assert.Equal(ResolveStatus.Resolved, Find(r, "流用の残り").Status);
+        Assert.Contains("im7654321", r.IdList);
+        var scenes = r.Scan.Timelines.ToDictionary(t => t.Name);
+        Assert.True(scenes["メイン"].IsMain);
+        Assert.True(scenes["シーン1"].UsedFromMain);
+        Assert.True(scenes["シーン2"].IsUsed);
+        Assert.False(scenes["シーン2"].UsedFromMain);
+
+        // 別のプロジェクトには効かない
+        Assert.Empty(config.AlwaysUsedTimelinesFor(Path.Combine(dir, "other.ymmp")));
+    }
+
+    [Fact]
     public void メインから呼ばれないシーンと非表示アイテムは未使用として除外される()
     {
         var r = CreditPipeline.Run(Config(), ymmp);

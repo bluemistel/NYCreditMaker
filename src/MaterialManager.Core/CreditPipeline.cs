@@ -29,7 +29,7 @@ public static class CreditPipeline
     /// <param name="cachedScan">設定の編集だけなら前回の走査結果を使い回せる（ymmp の読み直しを省く）</param>
     public static PipelineResult Run(CreditConfig config, string ymmpPath, ScanResult? cachedScan = null)
     {
-        var scan = cachedScan ?? YmmpScanner.Scan(ymmpPath, new ScanOptions { AlwaysUsedTimelines = config.AlwaysUsedTimelines });
+        var scan = cachedScan ?? YmmpScanner.Scan(ymmpPath, new ScanOptions { AlwaysUsedTimelines = config.AlwaysUsedTimelinesFor(ymmpPath) });
         var ymm4Dir = Ymm4Locator.Find(config.Ymm4Directory, scan, config.AutoDetectYmm4);
         var ymm4 = Ymm4ResourceSettings.Load(ymm4Dir);
 

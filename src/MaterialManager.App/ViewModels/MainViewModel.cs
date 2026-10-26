@@ -54,7 +54,10 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             if (store.EnsureCreated())
+            {
+                IsFirstRun = true;
                 Status = $"設定ファイルを作成しました: {store.ConfigPath}";
+            }
             config = store.Load();
             foreach (var r in store.Edits.RecentProjects) RecentProjects.Add(r);
         }
@@ -124,6 +127,15 @@ public sealed class MainViewModel : ObservableObject
     string materialsTabLabel = "素材", castTabLabel = "キャラクター";
     public string MaterialsTabLabel { get => materialsTabLabel; private set => Set(ref materialsTabLabel, value); }
     public string CastTabLabel { get => castTabLabel; private set => Set(ref castTabLabel, value); }
+
+    int castNeedsInput;
+    /// <summary>合成音声ソフトが分からず入力が必要なキャラクターの数（タブの「要入力」バッジ）</summary>
+    public int CastNeedsInput
+    {
+        get => castNeedsInput;
+        private set { if (Set(ref castNeedsInput, value)) OnPropertyChanged(nameof(HasCastNeedsInput)); }
+    }
+    public bool HasCastNeedsInput => CastNeedsInput > 0;
 
     int selectedCreditTab;
     public int SelectedCreditTab { get => selectedCreditTab; set => Set(ref selectedCreditTab, value); }
@@ -285,6 +297,18 @@ public sealed class MainViewModel : ObservableObject
             var cached = rescan || !sameProject ? null : last?.Scan;
             var result = await Task.Run(() => CreditPipeline.Run(cfg, path, cached));
             if (version != loadVersion) return;
+            // 別のプロジェクトを開いたら、初回（または毎回表示の設定なら毎回）プロジェクト設定を出す
+            if (rescan && !sameProject && ConfirmProject is not null
+                && (!store.IsReviewed(path) || store.Edits.AlwaysShowProjectSetup))
+            {
+                if (ReviewProject(path, result))
+                {
+                    config = store.Load();
+                    var updated = config;
+                    result = await Task.Run(() => CreditPipeline.Run(updated, path));
+                    if (version != loadVersion) return;
+                }
+            }
 
             last = result;
             ProjectPath = path;
@@ -326,6 +350,39 @@ public sealed class MainViewModel : ObservableObject
         {
             if (version == loadVersion) IsBusy = false;
         }
+    }
+
+    // ---- 初回設定・プロジェクト設定
+    /// <summary>config.json をこの起動で作った（初回起動）。ウィンドウが初回設定を出す</summary>
+    public bool IsFirstRun { get; private set; }
+
+    /// <summary>プロジェクト設定の画面を出す（ウィンドウ側で設定）。閉じ方に関わらず結果は ViewModel に入る</summary>
+    public Func<ProjectSetupViewModel, bool>? ConfirmProject { get; set; }
+
+    /// <summary>今のプロジェクトのプロジェクト設定（読み込み済みのときだけ）</summary>
+    public ProjectSetupViewModel? CreateProjectSetup() => last is null || ProjectPath is null ? null : CreateProjectSetup(ProjectPath, last);
+
+    ProjectSetupViewModel CreateProjectSetup(string path, PipelineResult result) => new(
+        path, result.Scan, result.Cast, config.AlwaysUsedTimelines, store.GetProjectTimelines(path), store.Edits.AlwaysShowProjectSetup);
+
+    /// <summary>プロジェクト設定を出して結果を保存する。含めるシーンが変わったら true（読み直しが必要）</summary>
+    bool ReviewProject(string path, PipelineResult result)
+    {
+        var setup = CreateProjectSetup(path, result);
+        var accepted = ConfirmProject!(setup);
+        store.Edits.AlwaysShowProjectSetup = setup.AlwaysShow;
+        store.MarkReviewed(path);
+        var changed = accepted && !setup.SelectedTimelines.SequenceEqual(store.GetProjectTimelines(path));
+        if (changed) store.SetProjectTimelines(path, setup.SelectedTimelines);
+        TrySaveEdits();
+        return changed;
+    }
+
+    /// <summary>アプリバーの「プロジェクト設定」。シーンを変えたら読み直す</summary>
+    public async Task OpenProjectSetupAsync()
+    {
+        if (ProjectPath is not { } path || last is not { } result || ConfirmProject is null) return;
+        if (ReviewProject(path, result)) await LoadAsync(path, rescan: true);
     }
 
     IEnumerable<(string Key, List<ResolvedMaterial> Members)> Units(PipelineResult result) =>
@@ -421,8 +478,8 @@ public sealed class MainViewModel : ObservableObject
             CastRows.Clear();
             foreach (var e in result.Cast) CastRows.Add(new CastRow(e, OnCastEdited));
         }
-        var needs = result.Cast.Count(c => c.NeedsInput);
-        CastTabLabel = needs > 0 ? $"キャラクター {result.Cast.Count}（要入力 {needs}）" : $"キャラクター {result.Cast.Count}";
+        CastNeedsInput = result.Cast.Count(c => c.NeedsInput);
+        CastTabLabel = $"キャラクター {result.Cast.Count}";
     }
 
     void ApplyCredit(PipelineResult result)
@@ -465,7 +522,11 @@ public sealed class MainViewModel : ObservableObject
     public string ConfigPath => store.ConfigPath;
 
     /// <summary>設定画面用。edits.json を重ねていない config.json そのものを編集する</summary>
-    public SettingsViewModel CreateSettings() => new(store.LoadRaw(), Rows.Select(r => r.Category));
+    public SettingsViewModel CreateSettings() => new(
+        store.LoadRaw(),
+        Rows.Select(r => r.Category),
+        // クレジットに載る素材の作者（配布元ルールが無い作者も設定画面に並べる）
+        Rows.Where(r => r.Status is ResolveStatus.Resolved or ResolveStatus.Unresolved).Select(r => r.Author!).Where(a => a is not null));
 
     /// <summary>設定画面の内容を config.json に保存し、読み直す（シーンの扱いが変わることがあるので ymmp も読み直す）</summary>
     public async Task ApplySettingsAsync(SettingsViewModel settings)

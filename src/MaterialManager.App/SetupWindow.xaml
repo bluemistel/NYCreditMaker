@@ -1,0 +1,335 @@
+<Window x:Class="MaterialManager.App.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:vm="clr-namespace:MaterialManager.App.ViewModels"
+        xmlns:controls="clr-namespace:MaterialManager.App.Controls"
+        Title="初回設定 - YMM4 素材クレジット管理" Icon="pack://application:,,,/YMM4MaterialManager;component/icon.ico"
+        Width="1040" Height="760" MinWidth="860" MinHeight="600"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource App.Font.Body}" FontSize="13"
+        Background="{StaticResource App.Brush.Background}" Foreground="{StaticResource App.Brush.Text}"
+        TextOptions.TextFormattingMode="Ideal">
+    <Window.Resources>
+        <controls:IndexToVisibilityConverter x:Key="StepVisibility" />
+
+        <!-- 左の手順（番号付き） -->
+        <Style x:Key="StepItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="bg" Background="Transparent" CornerRadius="8" Margin="8,2" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#0D00796B" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{StaticResource App.Brush.Tint}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 表記方式の選択肢（例文付きのカード） -->
+        <Style x:Key="ChoiceItem" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="card" Background="{StaticResource App.Brush.Card}" BorderBrush="{StaticResource App.Brush.Divider}"
+                                BorderThickness="1" CornerRadius="10" Padding="16,12">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary}" />
+                                <Setter TargetName="card" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="card" Property="Background" Value="{StaticResource App.Brush.Tint}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 例文・プレビューの枠 -->
+        <Style x:Key="Sample" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource App.Brush.Background}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===== 手順 ===== -->
+        <Border Grid.RowSpan="2" Background="{StaticResource App.Brush.Card}" BorderBrush="{StaticResource App.Brush.Divider}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="22,20,16,14">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="RocketLaunchOutline" Width="22" Height="22" Foreground="{DynamicResource MaterialDesign.Brush.Primary}" VerticalAlignment="Center" />
+                        <TextBlock Text="初回設定" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="クレジットの書き方を決めます。あとから「設定」でいつでも変えられます。" />
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Steps}" SelectedIndex="{Binding StepIndex}" ItemContainerStyle="{StaticResource StepItem}"
+                         BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AlternationCount="10">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:SettingsPage}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="26" Height="26" CornerRadius="13" Margin="0,0,12,0" VerticalAlignment="Top"
+                                        Background="{DynamicResource MaterialDesign.Brush.Primary}">
+                                    <TextBlock Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Text="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={x:Static controls:StepNumberConverter.Instance}}" />
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Description}" Style="{StaticResource App.Text.Caption}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== 各手順 ===== -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="32,24,32,16">
+                <!-- 1. 表記方式 -->
+                <StackPanel Visibility="{Binding StepIndex, Converter={StaticResource StepVisibility}, ConverterParameter=0}">
+                    <TextBlock Text="素材をどう書きますか？" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18" TextWrapping="Wrap"
+                               Text="制作者ごとの基本の書き方です（設定 &gt; 一般 &gt; 表記方式）。特定の配布元だけ変えたいときは、あとから「設定 &gt; 配布元ルール」で指定できます。" />
+                    <ListBox ItemsSource="{Binding DisplayChoices}" SelectedValuePath="Key" SelectedValue="{Binding Settings.DefaultDisplay}"
+                             ItemContainerStyle="{StaticResource ChoiceItem}" BorderThickness="0" Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:DisplayChoice}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                                    <Border Grid.Column="1" Style="{StaticResource Sample}">
+                                        <TextBlock Text="{Binding Example}" LineHeight="20" TextWrapping="Wrap" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+
+                <!-- 2. 分類 -->
+                <StackPanel Visibility="{Binding StepIndex, Converter={StaticResource StepVisibility}, ConverterParameter=1}">
+                    <TextBlock Text="分類の並び順と、概要欄に出す分類" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18" TextWrapping="Wrap"
+                               Text="上から順にクレジットに並びます。概要欄に出さない分類（フォントなど）はオフにします。分類の追加・自作素材の表記はあとから「設定 &gt; 分類」でできます。" />
+                    <Border Style="{StaticResource App.Card}" Padding="8">
+                        <ItemsControl ItemsSource="{Binding Settings.Categories}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:CategorySetting}">
+                                    <DockPanel Margin="4,2">
+                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,12,0">
+                                            <Button Style="{StaticResource RowIconButton}" ToolTip="上へ"
+                                                    Command="{Binding DataContext.Settings.MoveCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                <materialDesign:PackIcon Kind="ChevronUp" />
+                                            </Button>
+                                            <Button Style="{StaticResource RowIconButton}" ToolTip="下へ"
+                                                    Command="{Binding DataContext.Settings.MoveCategoryDownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                <materialDesign:PackIcon Kind="ChevronDown" />
+                                            </Button>
+                                        </StackPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <TextBlock Text="概要欄に出す" Style="{StaticResource App.Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}" IsChecked="{Binding ShowInCredit, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+
+                <!-- 3. 書式 -->
+                <Grid Visibility="{Binding StepIndex, Converter={StaticResource StepVisibility}, ConverterParameter=2}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="300" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.ColumnSpan="3">
+                        <TextBlock Text="クレジット表記の書式" Style="{StaticResource PageTitle}" />
+                        <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18" TextWrapping="Wrap"
+                                   Text="{}{title} 素材名 / {ids} 作品ID / {at} 作者の前の記号（出力先ごと） / {author} 制作者 / {category} 分類名。ID や制作者が無い素材ではその部分が消えます。" />
+                    </StackPanel>
+                    <Border Grid.Row="1" Style="{StaticResource App.Card}" Padding="20,22,20,4" VerticalAlignment="Top">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="110" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource Field}" Text="{Binding Settings.Header, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="見出し（空欄で出さない）" />
+                                <TextBox Grid.Column="2" Style="{StaticResource Field}" Text="{Binding Settings.Bullet, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="行頭記号" />
+                            </Grid>
+                            <TextBox Style="{StaticResource Field}" Text="{Binding Settings.CategoryHeader, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                     materialDesign:HintAssist.Hint="分類の見出し" materialDesign:HintAssist.HelperText="{}例: ■{category} → ■画像" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding Settings.ItemFormat, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                     materialDesign:HintAssist.Hint="1素材1行" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding Settings.SummaryFormat, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                     materialDesign:HintAssist.Hint="代表素材ほか" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource App.Card}" Padding="20,22,20,20" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="プレビュー" Style="{StaticResource App.Text.Section}" />
+                            <Border Style="{StaticResource Sample}" Padding="14,12">
+                                <TextBlock Text="{Binding Settings.Preview}" TextWrapping="Wrap" LineHeight="20" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 4. 出力先 -->
+                <StackPanel Visibility="{Binding StepIndex, Converter={StaticResource StepVisibility}, ConverterParameter=3}">
+                    <TextBlock Text="どこに載せますか？" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18" TextWrapping="Wrap"
+                               Text="出力先ごとにクレジット文を作ります。使わない出力先は削除してください。文字数を超えると自動で短くします。" />
+                    <Border Style="{StaticResource App.Card}" Padding="0,8">
+                        <StackPanel>
+                            <DataGrid x:Name="OutputsGrid" ItemsSource="{Binding Settings.Outputs}" Style="{StaticResource MaterialDesignDataGrid}" AutoGenerateColumns="False"
+                                      CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="{StaticResource App.Brush.Divider}" Background="Transparent" BorderThickness="0"
+                                      materialDesign:DataGridAssist.CellPadding="10,6" materialDesign:DataGridAssist.ColumnHeaderPadding="10,8">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="*" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTextColumn Header="クレジットの目安" Binding="{Binding MaxLength, TargetNullValue=''}" Width="120" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTextColumn Header="概要欄の上限" Binding="{Binding TotalMaxLength, TargetNullValue=''}" Width="110" ElementStyle="{StaticResource Cell}" />
+                                    <DataGridTextColumn Header="作者の前の記号" Binding="{Binding AuthorPrefix, UpdateSourceTrigger=PropertyChanged}" Width="120" ElementStyle="{StaticResource MonoCell}" />
+                                    <DataGridTemplateColumn Header="HTML で数える" Width="110" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}" IsChecked="{Binding CountAsHtml, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Left" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Width="50" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource RowIconButton}" ToolTip="この出力先を削除"
+                                                        Command="{Binding DataContext.Settings.RemoveOutputCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <materialDesign:PackIcon Kind="CloseCircleOutline" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <Button Style="{StaticResource MaterialDesignOutlinedButton}" Command="{Binding Settings.AddOutputCommand}" Content="出力先を追加"
+                                    HorizontalAlignment="Left" Margin="16,12,0,8" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="4,0,0,0" TextWrapping="Wrap"
+                               Text="ニコニコの概要欄の上限は全角 1200 文字で、改行や &amp; を HTML に変換してから数えます（「HTML で数える」）。YouTube は半角 @ がメンションになるので全角 ＠ がおすすめです。" />
+                </StackPanel>
+
+                <!-- 5. フォルダ -->
+                <StackPanel Visibility="{Binding StepIndex, Converter={StaticResource StepVisibility}, ConverterParameter=4}">
+                    <TextBlock Text="フォルダ（通常は空欄のままで大丈夫です）" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18" TextWrapping="Wrap"
+                               Text="YMM4 のフォルダと立ち絵のまとめ方は、プロジェクトを開いたときに自動で見つけます。見つからなかったときや、立ち絵がうまくまとまらないときだけ指定してください。" />
+                    <Border Style="{StaticResource App.Card}" Padding="20,22,20,8">
+                        <StackPanel>
+                            <TextBlock Text="YMM4 のフォルダ" Style="{StaticResource App.Text.Section}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignOutlinedButton}" Command="{Binding Settings.BrowseYmm4Command}"
+                                        Content="選ぶ" Margin="10,0,0,26" VerticalAlignment="Top" />
+                                <TextBox Style="{StaticResource Field}" Text="{Binding Settings.Ymm4Directory, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                         materialDesign:HintAssist.Hint="空欄なら自動で探す" materialDesign:HintAssist.HelperText="YukkuriMovieMaker.exe があるフォルダ" />
+                            </DockPanel>
+
+                            <TextBlock Text="立ち絵のフォルダ" Style="{StaticResource App.Text.Section}" />
+                            <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,8" TextWrapping="Wrap"
+                                       Text="ここに指定したフォルダの直下のフォルダを、立ち絵1件としてまとめます（例: 立ち絵素材フォルダ）。" />
+                            <ItemsControl ItemsSource="{Binding Settings.TachieRoots}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:PathSetting}">
+                                        <DockPanel Margin="0,2">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}" ToolTip="この行を削除"
+                                                    Command="{Binding DataContext.Settings.RemovePathCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                <materialDesign:PackIcon Kind="CloseCircleOutline" />
+                                            </Button>
+                                            <materialDesign:PackIcon DockPanel.Dock="Left" Kind="FolderOpenOutline" Foreground="{StaticResource App.Brush.TextHint}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}" FontSize="12" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource MaterialDesignOutlinedButton}" Command="{Binding Settings.AddTachieRootCommand}" Content="立ち絵のフォルダを追加"
+                                    HorizontalAlignment="Left" Margin="0,10,0,14" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- ===== 下部 ===== -->
+        <Border Grid.Row="1" Grid.Column="1" Background="{StaticResource App.Brush.Card}" BorderBrush="{StaticResource App.Brush.Divider}" BorderThickness="0,1,0,0" Padding="24,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Left" Style="{StaticResource MaterialDesignFlatButton}" Content="あとで設定する" Click="OnSkip"
+                        ToolTip="既定の設定のまま始めます。あとから「設定」で変えられます" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="{Binding StepLabel}" Style="{StaticResource App.Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                    <Button Style="{StaticResource MaterialDesignOutlinedButton}" Content="戻る" Command="{Binding BackCommand}" Margin="0,0,10,0" />
+                    <Button Style="{StaticResource MaterialDesignRaisedButton}" Content="次へ" Command="{Binding NextCommand}"
+                            Visibility="{Binding IsLast, Converter={StaticResource InverseBoolToVisibility}}" />
+                    <Button Style="{StaticResource MaterialDesignRaisedButton}" Click="OnFinish"
+                            Visibility="{Binding IsLast, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Check" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="完了して保存" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <ItemsControl x:Name="Errors" Margin="16,0" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Foreground="{StaticResource App.Brush.Status.Unresolved}" TextWrapping="Wrap" FontSize="12" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

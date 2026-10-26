@@ -170,7 +170,7 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             var candidate = lines.Where(l => l.Author is not null && !l.IsSelf && (Source(l.Author)?.AllowShorten ?? true))
                 .GroupBy(l => (l.Category, l.Author!))
                 .Select(g => (g.Key, Lines: g.Count(), Mode: modes[g.Key]))
-                .Where(x => x.Mode != DisplayMode.AuthorOnly && (x.Lines > 1 || x.Mode == DisplayMode.Summary))
+                .Where(x => x.Mode is not (DisplayMode.AuthorOnly or DisplayMode.IdsOnly) && (x.Lines > 1 || x.Mode == DisplayMode.Summary))
                 .OrderBy(x => x.Mode == DisplayMode.Summary ? 1 : 0)
                 .ThenByDescending(x => x.Lines)
                 .FirstOrDefault();
@@ -222,18 +222,29 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             var rows = new List<string>();
             // 見出し+箇条書きのブロックは、後続の行が紛れ込んで見えないよう分類の末尾に置く
             var blocks = new List<string>();
+            // 表記方式「作品IDのみ」の作品IDは分類ごとに1行にまとめる
+            var idsOnly = new List<string>();
             var inCat = lines.Where(l => l.Category == cat).ToList();
 
             foreach (var g in inCat.Where(l => !l.IsSelf)
                          .GroupBy(l => l.Author)
                          .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
             {
-                var mode = g.Key is null ? DisplayMode.Individual : modes.GetValueOrDefault((cat, g.Key), DisplayMode.Individual);
+                // 作者不明の素材は、既定が「作品IDのみ」ならそれに従い、それ以外は1素材1行
+                var mode = g.Key is null
+                    ? config.DefaultDisplay == DisplayMode.IdsOnly ? DisplayMode.IdsOnly : DisplayMode.Individual
+                    : modes.GetValueOrDefault((cat, g.Key), DisplayMode.Individual);
                 var items = g.OrderBy(l => l.Title, StringComparer.Ordinal).ToList();
                 switch (mode)
                 {
                     case DisplayMode.AuthorOnly:
                         rows.Add(f.Bullet + g.Key);
+                        break;
+                    case DisplayMode.IdsOnly:
+                        idsOnly.AddRange(items.SelectMany(l => l.ContentIds));
+                        // 作品IDの無い素材はクレジットが消えないよう作者名だけ載せる
+                        if (g.Key is not null && items.Any(l => l.ContentIds.Count == 0))
+                            rows.Add(f.Bullet + g.Key);
                         break;
                     case DisplayMode.Summary when items.Count > 1:
                         var title = Source(g.Key!)?.SummaryTitle ?? SummaryRepresentative(items);
@@ -250,14 +261,21 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             }
             if (inCat.Any(l => l.IsSelf))
                 rows.Add(f.Bullet + (config.SelfLabels.GetValueOrDefault(cat) ?? config.DefaultSelfLabel));
+            if (idsOnly.Count > 0) rows.Add(f.Bullet + string.Join(" ", idsOnly.Distinct()));
             rows.AddRange(blocks);
 
             if (rows.Count > 0) sections.Add((cat, rows));
         }
 
-        sb.AppendJoin("\n\n", sections.Select(s => s.Category + "\n" + string.Join("\n", s.Rows)));
+        sb.AppendJoin("\n\n", sections.Select(s => CategoryHeading(s.Category) + "\n" + string.Join("\n", s.Rows)));
         return sb.ToString();
     }
+
+    string CategoryHeading(string category) => FillCategory(config.Format.CategoryHeader, category);
+
+    /// <summary>分類の見出しの書式に分類名を入れる（設定画面のプレビューでも使う）</summary>
+    public static string FillCategory(string template, string category) =>
+        string.IsNullOrEmpty(template) ? category : template.Replace("{category}", category);
 
     IEnumerable<string> OrderCategories(IEnumerable<string> categories) =>
         categories.Distinct().OrderBy(c => config.CategoryOrder.IndexOf(c) is var i && i >= 0 ? i : int.MaxValue).ThenBy(c => c);

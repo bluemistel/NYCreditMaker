@@ -83,6 +83,7 @@
     </Style>
 
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <controls:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
 
     <!-- ===== 状態表示（アイコン＋文字）。DataContext に Status / StatusLabel を持つ行に使う ===== -->
     <DataTemplate x:Key="App.StatusTemplate">
@@ -223,5 +224,36 @@
         <Setter Property="materialDesign:TransitionAssist.DisableTransitions" Value="True" />
         <Setter Property="Background" Value="{StaticResource App.Brush.Tint}" />
         <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <!-- ===== 設定画面・初回設定・プロジェクト設定で共通の入力フォーム ===== -->
+    <!-- ページ見出し -->
+    <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource App.Text.Title}">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <!-- 入力欄（浮動ラベル＋ヘルパー） -->
+    <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource MaterialDesignOutlinedTextBox}">
+        <Setter Property="Margin" Value="0,0,0,26" />
+        <Setter Property="Padding" Value="12,9" />
+    </Style>
+    <Style x:Key="FieldMulti" TargetType="TextBox" BasedOn="{StaticResource Field}">
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="MinHeight" Value="70" />
+        <Setter Property="VerticalContentAlignment" Value="Top" />
+        <Setter Property="FontFamily" Value="{StaticResource App.Font.Mono}" />
+    </Style>
+    <Style x:Key="FieldCombo" TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignOutlinedComboBox}">
+        <Setter Property="Margin" Value="0,0,0,26" />
+        <Setter Property="Padding" Value="12,9" />
+    </Style>
+    <Style x:Key="MonoCell" TargetType="TextBlock" BasedOn="{StaticResource App.GridText.Mono}" />
+    <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource App.GridText}" />
+    <Style x:Key="RowIconButton" TargetType="Button" BasedOn="{StaticResource MaterialDesignIconButton}">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{StaticResource App.Brush.TextSecondary}" />
     </Style>
 </ResourceDictionary>

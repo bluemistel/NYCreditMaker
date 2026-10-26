@@ -27,6 +27,7 @@ public sealed class SettingsViewModel : ObservableObject
         new("summary", "代表素材ほか@制作者", DisplayMode.Summary),
         new("grouped", "制作者を見出しに、素材を箇条書き", DisplayMode.Grouped),
         new("authorOnly", "制作者名のみ", DisplayMode.AuthorOnly),
+        new("idsOnly", "作品IDのみ（スペース区切り）", DisplayMode.IdsOnly),
     ];
 
     /// <summary>配布元ルール用（既定に従う、を含む）</summary>
@@ -53,7 +54,12 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>フォルダ選択ダイアログ（ウィンドウ側で設定）</summary>
     public Func<string?, string?>? PickFolder { get; set; }
 
-    public SettingsViewModel(CreditConfig raw, IEnumerable<string>? knownCategories = null)
+    /// <param name="knownCategories">今のプロジェクトにある分類（分類ページに並べる）</param>
+    /// <param name="projectAuthors">
+    /// 今のプロジェクトで使っている素材の作者。配布元ルールが無い作者も一覧に並べ、表記方式などを変えられるようにする
+    /// （変更しなければ保存しない）
+    /// </param>
+    public SettingsViewModel(CreditConfig raw, IEnumerable<string>? knownCategories = null, IEnumerable<string>? projectAuthors = null)
     {
         original = Clone(raw);
 
@@ -73,6 +79,12 @@ public sealed class SettingsViewModel : ObservableObject
             Categories.Add(new CategorySetting(n, !raw.HiddenCategories.Contains(n), raw.SelfLabels.GetValueOrDefault(n) ?? ""));
 
         foreach (var s in raw.Sources) Sources.Add(SourceSetting.From(s));
+        // ルールの無い作者（エクスプローラーから使った素材・YMM4 で入力した作者など）。名前・別名が一致するルールがあれば出さない
+        var registered = raw.Sources.SelectMany(s => s.Aliases.Prepend(s.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var author in (projectAuthors ?? [])
+                     .Where(a => !string.IsNullOrWhiteSpace(a) && !registered.Contains(a) && !raw.SelfAuthors.Contains(a))
+                     .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal))
+            Sources.Add(SourceSetting.Detected(author));
         SelectedSource = Sources.FirstOrDefault();
         foreach (var (id, w) in raw.Works) Works.Add(new WorkSetting { Id = id, Title = w.Title ?? "", Author = w.Author ?? "", Category = w.Category ?? "" });
         foreach (var p in raw.Pinned)
@@ -91,8 +103,8 @@ public sealed class SettingsViewModel : ObservableObject
 
         // 書式・出力
         var f = raw.Format;
-        (header, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem) =
-            (f.Header, f.Bullet, f.Item, f.Summary, f.GroupHeader, f.GroupBullet, f.GroupItem);
+        (header, categoryHeader, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem) =
+            (f.Header, f.CategoryHeader, f.Bullet, f.Item, f.Summary, f.GroupHeader, f.GroupBullet, f.GroupItem);
         foreach (var o in raw.Outputs)
             Outputs.Add(new OutputSetting { Name = o.Name, File = o.File, MaxLength = o.MaxLength, TotalMaxLength = o.TotalMaxLength, AuthorPrefix = o.AuthorPrefix, CountAsHtml = o.EffectiveCountAsHtml });
 
@@ -198,9 +210,21 @@ public sealed class SettingsViewModel : ObservableObject
     public ObservableCollection<PinnedSetting> Pinned { get; } = [];
     public ObservableCollection<ExcludeRuleSetting> ExcludeRules { get; } = [];
 
+    /// <summary>表の行を削除する（右クリックメニュー「この行を削除」）。どの表の行でもよい</summary>
+    public bool RemoveRow(object? item) => item switch
+    {
+        WorkSetting w => Works.Remove(w),
+        PinnedSetting p => Pinned.Remove(p),
+        ExcludeRuleSetting r => ExcludeRules.Remove(r),
+        OutputSetting o => Outputs.Remove(o),
+        _ => false,
+    };
+
     // ===== 書式・出力
-    string header, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem;
+    string header, categoryHeader, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem;
     public string Header { get => header; set { if (Set(ref header, value)) OnPropertyChanged(nameof(Preview)); } }
+    /// <summary>分類の見出し（{category} が分類名。例: ■{category}）</summary>
+    public string CategoryHeader { get => categoryHeader; set { if (Set(ref categoryHeader, value)) OnPropertyChanged(nameof(Preview)); } }
     public string Bullet { get => bullet; set { if (Set(ref bullet, value)) OnPropertyChanged(nameof(Preview)); } }
     public string ItemFormat { get => itemFormat; set { if (Set(ref itemFormat, value)) OnPropertyChanged(nameof(Preview)); } }
     public string SummaryFormat { get => summaryFormat; set { if (Set(ref summaryFormat, value)) OnPropertyChanged(nameof(Preview)); } }
@@ -219,7 +243,7 @@ public sealed class SettingsViewModel : ObservableObject
             var at = Outputs.FirstOrDefault()?.AuthorPrefix ?? "@";
             var lines = new List<string>();
             if (Header.Length > 0) lines.AddRange([Header, ""]);
-            lines.Add("画像");
+            lines.Add(CreditBuilder.FillCategory(CategoryHeader, "画像"));
             lines.Add(Bullet + CreditBuilder.Fill(ItemFormat, "教室の前の方（日中）", ["nc295951"], "みんちりえ", at));
             lines.Add(Bullet + CreditBuilder.Fill(ItemFormat, "放送室のマイク", [], "Sotheiフリー素材", at));
             lines.Add(Bullet + CreditBuilder.Fill(SummaryFormat, "ノアの箱舟", [], "いらすとや", at));
@@ -227,6 +251,9 @@ public sealed class SettingsViewModel : ObservableObject
             lines.Add(CreditBuilder.Fill(GroupHeader, "", [], "みんちりのfanbox", at));
             lines.Add(GroupBullet + CreditBuilder.Fill(GroupItem, "レトロな図書室（日中）", [], null, at));
             lines.Add(GroupBullet + CreditBuilder.Fill(GroupItem, "教室の床（日中）", [], null, at));
+            lines.Add("");
+            lines.Add(CreditBuilder.FillCategory(CategoryHeader, "動画"));
+            lines.Add(Bullet + "nc481935 nc431122（作品IDのみ）");
             return string.Join("\n", lines);
         }
     }
@@ -277,7 +304,9 @@ public sealed class SettingsViewModel : ObservableObject
 
         if (Categories.Any(c => string.IsNullOrWhiteSpace(c.Name))) errors.Add("分類: 名前が空の分類があります");
 
-        foreach (var s in Sources)
+        // 一覧に並べただけで変えていない作者は保存しないので検証もしない
+        var sources = Sources.Where(s => !s.IsDetected || s.IsChanged).ToList();
+        foreach (var s in sources)
         {
             if (string.IsNullOrWhiteSpace(s.Name)) errors.Add("配布元ルール: 名前が空のルールがあります");
             Regexes("配布元ルール", $"{s.Name} の名前パターン", Lines(s.NamePatternsText));
@@ -286,7 +315,7 @@ public sealed class SettingsViewModel : ObservableObject
             foreach (var line in Lines(s.DisplayByCategoryText).Where(l => ParseCategoryDisplay(l) is null))
                 errors.Add($"配布元ルール: {s.Name} の分類ごとの表記「{line}」は「分類: 方式」の形で書いてください");
         }
-        foreach (var dup in Sources.GroupBy(s => s.Name.Trim()).Where(g => g.Count() > 1))
+        foreach (var dup in sources.GroupBy(s => s.Name.Trim()).Where(g => g.Count() > 1))
             errors.Add($"配布元ルール: 「{dup.Key}」が重複しています");
 
         Ids("作品ID", "", Works.Select(w => w.Id.Trim()).Where(i => i.Length > 0));
@@ -307,6 +336,8 @@ public sealed class SettingsViewModel : ObservableObject
             if (r.IsEmpty) errors.Add("除外ルール: 条件が1つもないルールはすべての素材を除外してしまいます");
         }
 
+        if (CategoryHeader.Length > 0 && !CategoryHeader.Contains("{category}"))
+            errors.Add("書式・出力: 分類の見出しには分類名の場所として {category} を入れてください（例: ■{category}）");
         if (Outputs.Count == 0) errors.Add("書式・出力: 出力先が1つもありません");
         foreach (var o in Outputs)
         {
@@ -337,7 +368,8 @@ public sealed class SettingsViewModel : ObservableObject
         c.HiddenCategories = Categories.Where(x => !x.ShowInCredit).Select(x => x.Name.Trim()).ToList();
         c.SelfLabels = Categories.Where(x => !string.IsNullOrWhiteSpace(x.SelfLabel)).ToDictionary(x => x.Name.Trim(), x => x.SelfLabel.Trim());
 
-        c.Sources = Sources.Select(s => s.ToRule()).ToList();
+        // 一覧に並べただけの作者（ルール未登録）は、何か変えたときだけルールとして保存する
+        c.Sources = Sources.Where(s => !s.IsDetected || s.IsChanged).Select(s => s.ToRule()).ToList();
         c.Works = Works.Where(w => w.Id.Trim().Length > 0).ToDictionary(w => w.Id.Trim(), w => new WorkInfo
         {
             Title = Blank(w.Title),
@@ -364,6 +396,7 @@ public sealed class SettingsViewModel : ObservableObject
         c.Format = new FormatSettings
         {
             Header = Header,
+            CategoryHeader = CategoryHeader,
             Bullet = Bullet,
             Item = ItemFormat,
             Summary = SummaryFormat,
@@ -399,7 +432,9 @@ public sealed class SettingsViewModel : ObservableObject
         var parts = line.Split([':', '：', '='], 2);
         if (parts.Length != 2) return null;
         var value = parts[1].Trim();
-        var opt = DisplayOptions.FirstOrDefault(o => o.Key.Equals(value, StringComparison.OrdinalIgnoreCase) || o.Label == value);
+        // 英語名・表示名・括弧の前だけ（「作品IDのみ」など）のどれでもよい
+        var opt = DisplayOptions.FirstOrDefault(o => o.Key.Equals(value, StringComparison.OrdinalIgnoreCase)
+                                                     || o.Label == value || o.Label.Split('（')[0] == value);
         return opt?.Mode is { } m && parts[0].Trim().Length > 0 ? (parts[0].Trim(), m) : null;
     }
 
@@ -447,10 +482,37 @@ public sealed class SourceSetting : ObservableObject
     public string DefaultContentId { get => defaultContentId; set => Set(ref defaultContentId, value); }
     public bool AllowShorten { get => allowShorten; set { if (Set(ref allowShorten, value)) OnPropertyChanged(nameof(Summary)); } }
 
+    /// <summary>
+    /// ルールに登録されていない、今のプロジェクトの作者（エクスプローラーから使った素材など）。
+    /// 何か変えたときだけルールとして保存する
+    /// </summary>
+    public bool IsDetected { get; private init; }
+    string? detectedSnapshot;
+
+    public static SourceSetting Detected(string author)
+    {
+        var s = new SourceSetting { Name = author, IsDetected = true };
+        s.detectedSnapshot = s.RuleJson();
+        // 変えたら一覧の「未登録」表示を消す
+        s.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(Summary) or nameof(IsChanged)) return;
+            s.OnPropertyChanged(nameof(IsChanged));
+            s.OnPropertyChanged(nameof(Summary));
+        };
+        return s;
+    }
+
+    /// <summary>一覧に並べてから何か変えたか（ルール未登録の作者のみ意味を持つ）</summary>
+    public bool IsChanged => detectedSnapshot is null || RuleJson() != detectedSnapshot;
+
+    string RuleJson() => System.Text.Json.JsonSerializer.Serialize(ToRule(), CreditConfig.JsonOptions);
+
     /// <summary>一覧に出す要約（表記方式・ドメイン）</summary>
     public string Summary =>
         string.Join("・", new[]
         {
+            IsDetected && !IsChanged ? "このプロジェクトで使用（未登録）" : null,
             SettingsViewModel.SourceDisplayOptions.FirstOrDefault(o => o.Key == Display)?.Label.Split('（')[0],
             AllowShorten ? null : "短縮しない",
             SettingsViewModel.Names(DomainsText).FirstOrDefault(),

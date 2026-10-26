@@ -1,0 +1,113 @@
+<Window x:Class="MaterialManager.App.ProjectSetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:vm="clr-namespace:MaterialManager.App.ViewModels"
+        Title="プロジェクト設定 - YMM4 素材クレジット管理" Icon="pack://application:,,,/YMM4MaterialManager;component/icon.ico"
+        Width="780" Height="760" MinWidth="640" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        FontFamily="{StaticResource App.Font.Body}" FontSize="13"
+        Background="{StaticResource App.Brush.Background}" Foreground="{StaticResource App.Brush.Text}"
+        TextOptions.TextFormattingMode="Ideal">
+    <Window.Resources>
+        <!-- 「要入力」バッジ -->
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource App.Brush.Status.Unresolved}" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- ===== 下部 ===== -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource App.Brush.Card}" BorderBrush="{StaticResource App.Brush.Divider}" BorderThickness="0,1,0,0" Padding="24,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource MaterialDesignOutlinedButton}" Click="OnOpenCast" Margin="0,0,10,0"
+                            Visibility="{Binding HasNeedsInput, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="AccountVoice" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="キャラクターを入力する" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource MaterialDesignRaisedButton}" Click="OnOk" IsDefault="True">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="FormatListChecks" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="素材一覧へ" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <CheckBox IsChecked="{Binding AlwaysShow}" VerticalAlignment="Center"
+                          Content="プロジェクトを開くたびにこの画面を表示する"
+                          ToolTip="オフなら、初めて開くプロジェクトのときだけ表示します。アプリバーの「プロジェクト設定」からいつでも開けます" />
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,20,24,8">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <materialDesign:PackIcon Kind="FileDocumentCheckOutline" Width="24" Height="24" Foreground="{DynamicResource MaterialDesign.Brush.Primary}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding ProjectName}" Style="{StaticResource PageTitle}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,16" TextWrapping="Wrap"
+                           Text="素材一覧を出す前に、このプロジェクトの扱いを確認します。ここでの指定はこのプロジェクトにだけ保存されます。" />
+
+                <!-- シーン -->
+                <Border Style="{StaticResource App.Card}" Padding="20,18,20,12">
+                    <StackPanel>
+                        <TextBlock Text="素材に含めるシーン" Style="{StaticResource App.Text.Section}" />
+                        <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,10" TextWrapping="Wrap"
+                                   Text="メインから使われていないシーン（流用で残ったシーンなど）の素材は「除外」になります。サムネイル用のシーンなど、素材として載せたいシーンにチェックしてください。" />
+                        <ItemsControl ItemsSource="{Binding Scenes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SceneOption}">
+                                    <DockPanel Margin="0,3">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding MaterialCountText}" Style="{StaticResource App.Text.Caption}" VerticalAlignment="Center" />
+                                        <CheckBox x:Name="check" IsChecked="{Binding IsChecked}" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Note}" Style="{StaticResource App.Text.Caption}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                                            <Setter TargetName="check" Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasOptionalScenes, Converter={StaticResource InverseBoolToVisibility}}"
+                                   Text="すべてのシーンがメインから使われています。選ぶものはありません。" />
+                    </StackPanel>
+                </Border>
+
+                <!-- キャラクター -->
+                <Border Style="{StaticResource App.Card}" Padding="20,18,20,16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="キャラクター" Style="{StaticResource App.Text.Section}" Margin="0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding CastSummary}" Style="{StaticResource App.Text.Caption}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource Badge}" Margin="10,0,0,0" Visibility="{Binding HasNeedsInput, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding NeedsInputBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding HasNeedsInput, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock TextWrapping="Wrap">
+                                <Run Text="合成音声ソフトが分からないキャラクターがいます: " /><Run Text="{Binding NeedsInputText, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                       Text="カスタムボイスなどは YMM4 の設定から生成元が分かりません。素材一覧の「キャラクター」タブで合成音声ソフトを入力してください（キャラクター名で全プロジェクト共通に保存されます）。" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource App.Text.Caption}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasNeedsInput, Converter={StaticResource InverseBoolToVisibility}}"
+                                   Text="入力が必要なキャラクターはいません。" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

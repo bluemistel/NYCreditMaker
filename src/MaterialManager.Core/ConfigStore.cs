@@ -19,6 +19,9 @@ public sealed class UserEdits
 
     /// <summary>最近開いた ymmp（新しい順）</summary>
     public List<string> RecentProjects { get; set; } = [];
+
+    /// <summary>プロジェクトを開くたびにプロジェクト設定（シーン・キャラクターの確認）を出す。false なら初回だけ</summary>
+    public bool AlwaysShowProjectSetup { get; set; }
 }
 
 public sealed class ProjectDecisions
@@ -27,8 +30,13 @@ public sealed class ProjectDecisions
     public List<string> Exclude { get; set; } = [];
     /// <summary>作品単体の共通記入欄</summary>
     public string? CommonText { get; set; }
+    /// <summary>メインから呼ばれていなくても素材に含めるシーン</summary>
+    public List<string> AlwaysUsedTimelines { get; set; } = [];
+    /// <summary>プロジェクト設定（シーン・キャラクターの確認）を済ませた</summary>
+    public bool Reviewed { get; set; }
 
-    internal bool IsEmpty => Include.Count == 0 && Exclude.Count == 0 && string.IsNullOrEmpty(CommonText);
+    internal bool IsEmpty => Include.Count == 0 && Exclude.Count == 0 && string.IsNullOrEmpty(CommonText)
+                             && AlwaysUsedTimelines.Count == 0 && !Reviewed;
 }
 
 public enum ProjectDecision
@@ -101,7 +109,14 @@ public sealed class ConfigStore
         foreach (var (key, ov) in Edits.Overrides) config.Overrides[key] = ov;
         foreach (var (name, ov) in Edits.Cast) config.Cast[name] = ov;
         foreach (var (path, d) in Edits.Projects)
-            config.Projects.Add(new ProjectRule { ProjectPattern = path, Include = d.Include, Exclude = d.Exclude, CommonText = d.CommonText });
+            config.Projects.Add(new ProjectRule
+            {
+                ProjectPattern = path,
+                Include = d.Include,
+                Exclude = d.Exclude,
+                CommonText = d.CommonText,
+                AlwaysUsedTimelines = d.AlwaysUsedTimelines,
+            });
         return config;
     }
 
@@ -168,6 +183,29 @@ public sealed class ConfigStore
             Edits.Projects[projectPath] = d = new ProjectDecisions();
         d.CommonText = string.IsNullOrEmpty(text) ? null : text;
         if (d.IsEmpty) Edits.Projects.Remove(projectPath);
+    }
+
+    /// <summary>このプロジェクトで、メインから呼ばれていなくても素材に含めるシーン</summary>
+    public List<string> GetProjectTimelines(string projectPath) =>
+        Edits.Projects.TryGetValue(projectPath, out var d) ? [.. d.AlwaysUsedTimelines] : [];
+
+    public void SetProjectTimelines(string projectPath, IEnumerable<string> timelines)
+    {
+        var d = Decisions(projectPath);
+        d.AlwaysUsedTimelines = timelines.Distinct().ToList();
+        if (d.IsEmpty) Edits.Projects.Remove(projectPath);
+    }
+
+    /// <summary>プロジェクト設定（シーン・キャラクターの確認）を済ませたか</summary>
+    public bool IsReviewed(string projectPath) => Edits.Projects.TryGetValue(projectPath, out var d) && d.Reviewed;
+
+    public void MarkReviewed(string projectPath) => Decisions(projectPath).Reviewed = true;
+
+    ProjectDecisions Decisions(string projectPath)
+    {
+        if (!Edits.Projects.TryGetValue(projectPath, out var d))
+            Edits.Projects[projectPath] = d = new ProjectDecisions();
+        return d;
     }
 
     /// <summary>キャラクターの上書きを設定する。全項目が空なら削除</summary>

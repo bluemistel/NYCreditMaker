@@ -70,7 +70,10 @@ public sealed record CastEntry(
     public IReadOnlyList<string> Ids => ContentIds ?? [];
 }
 
-public sealed record TimelineInfo(string Name, bool IsUsed);
+/// <param name="IsUsed">素材を使用扱いにするシーン（メインからたどれる、または使用扱いに指定したシーンからたどれる）</param>
+/// <param name="IsMain">先頭のタイムライン（メイン）</param>
+/// <param name="UsedFromMain">指定が無くてもメインからたどれる</param>
+public sealed record TimelineInfo(string Name, bool IsUsed, bool IsMain = false, bool UsedFromMain = false);
 
 public sealed class ScanResult
 {

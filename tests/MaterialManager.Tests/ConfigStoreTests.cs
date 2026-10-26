@@ -46,6 +46,29 @@ public sealed class ConfigStoreTests : IDisposable
     }
 
     [Fact]
+    public void プロジェクト設定のシーンと確認済みを保存して読み込みで設定に重ねる()
+    {
+        var store = new ConfigStore(Path.Combine(dir, "user", "config.json"));
+        store.EnsureCreated(Path.Combine(dir, DefaultConfig.FileName));
+        var project = @"C:\動画\作品1.ymmp";
+        Assert.False(store.IsReviewed(project));
+
+        store.SetProjectTimelines(project, ["サムネイル", "サムネイル", "おまけ"]);
+        store.MarkReviewed(project);
+        store.SaveEdits();
+
+        var reloaded = new ConfigStore(store.ConfigPath);
+        var config = reloaded.Load();
+        Assert.True(reloaded.IsReviewed(project.ToUpperInvariant()));
+        Assert.Equal(["サムネイル", "おまけ"], reloaded.GetProjectTimelines(project));
+        Assert.Equal(["サムネイル", "おまけ"], config.AlwaysUsedTimelinesFor(project));
+
+        // シーンを空にしても確認済みの記録は残る
+        reloaded.SetProjectTimelines(project, []);
+        Assert.True(reloaded.IsReviewed(project));
+    }
+
+    [Fact]
     public void default_config_jsonを書けない場所でも既定値からconfig_jsonを作る()
     {
         // ファイルの代わりにフォルダがあって書き込めない状況

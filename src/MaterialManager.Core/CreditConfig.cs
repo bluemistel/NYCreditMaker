@@ -45,6 +45,11 @@ public sealed class CreditConfig
     /// <summary>メインから呼ばれていなくても使用扱いにするシーン名（サムネイル用など）</summary>
     public List<string> AlwaysUsedTimelines { get; set; } = [];
 
+    /// <summary>このプロジェクトで使用扱いにするシーン（全プロジェクト共通の分＋プロジェクトごとに選んだ分）</summary>
+    public List<string> AlwaysUsedTimelinesFor(string projectPath) => AlwaysUsedTimelines
+        .Concat(Projects.Where(p => projectPath.Contains(p.ProjectPattern, StringComparison.OrdinalIgnoreCase)).SelectMany(p => p.AlwaysUsedTimelines))
+        .Distinct().ToList();
+
     /// <summary>全プロジェクト共通の除外ルール（命名規則で自作素材を見分けるなど）</summary>
     public List<MaterialMatch> ExcludeRules { get; set; } = [];
 
@@ -119,6 +124,11 @@ public enum DisplayMode
     AuthorOnly,
     /// <summary>作者名を見出しにして、その下に素材名を箇条書き</summary>
     Grouped,
+    /// <summary>
+    /// 作品IDだけをスペース区切りで並べる（分類ごとに1行にまとめる）。
+    /// 作品IDが無い素材は作者名だけを載せる
+    /// </summary>
+    IdsOnly,
 }
 
 /// <summary>配布元（作者・サイト）の判定ルール</summary>
@@ -221,6 +231,9 @@ public sealed class ProjectRule
 
     /// <summary>作品単体の共通記入欄（動画の説明など）。クレジット文の前に付けて出力する</summary>
     public string? CommonText { get; set; }
+
+    /// <summary>このプロジェクトで、メインから呼ばれていなくても素材に含めるシーン（alwaysUsedTimelines に加える）</summary>
+    public List<string> AlwaysUsedTimelines { get; set; } = [];
 }
 
 public sealed class PinnedItem
@@ -236,6 +249,8 @@ public sealed class PinnedItem
 public sealed class FormatSettings
 {
     public string Header { get; set; } = "クレジット表記";
+    /// <summary>分類（キャスト・画像など）の見出し行。{category} を分類名に置換（例: "■{category}"）</summary>
+    public string CategoryHeader { get; set; } = "{category}";
     public string Bullet { get; set; } = "・";
 
     /// <summary>

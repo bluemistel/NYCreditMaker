@@ -18,17 +18,42 @@ public partial class MainWindow : Window
         var args = Environment.GetCommandLineArgs();
         var ymmp = args.Skip(1).FirstOrDefault(a => a.EndsWith(".ymmp", StringComparison.OrdinalIgnoreCase));
         var snapshot = Array.IndexOf(args, "--snapshot") is var i && i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-        if (ymmp is not null || snapshot is not null)
+        // 画面確認用の書き出しでは、初回設定・プロジェクト設定の画面を出さない
+        if (snapshot is null) ViewModel.ConfirmProject = ShowProjectSetup;
+        Loaded += async (_, _) =>
         {
-            Loaded += async (_, _) =>
-            {
-                if (ymmp is not null) await ViewModel.LoadAsync(Path.GetFullPath(ymmp), rescan: true);
-                if (snapshot is not null) await SaveSnapshotAndExit(snapshot);
-            };
-        }
+            // 初回起動なら、プロジェクトを開く前にクレジットの書き方を決めてもらう
+            if (snapshot is null && ViewModel.IsFirstRun) await ShowSetupAsync();
+            if (ymmp is not null) await ViewModel.LoadAsync(Path.GetFullPath(ymmp), rescan: true);
+            if (snapshot is not null) await SaveSnapshotAndExit(snapshot);
+        };
     }
 
     MainViewModel ViewModel => (MainViewModel)DataContext;
+
+    /// <summary>初回設定。settings を渡すと（設定画面の「初回設定をやり直す」）その編集内容を引き継ぐ</summary>
+    async Task ShowSetupAsync(SettingsViewModel? settings = null)
+    {
+        try { settings ??= ViewModel.CreateSettings(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "config.json を読めません。\n" + ex.Message, "初回設定");
+            return;
+        }
+        var window = new SetupWindow(new SetupViewModel(settings)) { Owner = this };
+        if (window.ShowDialog() == true) await ViewModel.ApplySettingsAsync(settings);
+    }
+
+    /// <summary>プロジェクト設定を出す（MainViewModel から呼ばれる）。「キャラクターを入力する」ならキャラクタータブを開く</summary>
+    bool ShowProjectSetup(ProjectSetupViewModel setup)
+    {
+        var accepted = new ProjectSetupWindow(setup) { Owner = this }.ShowDialog() == true;
+        if (setup.OpenCastTab)
+            Dispatcher.BeginInvoke(() => LeftTabs.SelectedIndex = 1, System.Windows.Threading.DispatcherPriority.Background);
+        return accepted;
+    }
+
+    async void OnOpenProjectSetup(object sender, RoutedEventArgs e) => await ViewModel.OpenProjectSetupAsync();
 
     async void OnOpenSettings(object sender, RoutedEventArgs e)
     {
@@ -41,6 +66,7 @@ public partial class MainWindow : Window
         }
         var window = new SettingsWindow(settings, ViewModel.ConfigPath) { Owner = this };
         if (window.ShowDialog() == true) await ViewModel.ApplySettingsAsync(settings);
+        else if (window.RequestedSetup) await ShowSetupAsync(settings);
     }
 
     /// <summary>
@@ -52,6 +78,26 @@ public partial class MainWindow : Window
         var vm = ViewModel;
         var args = Environment.GetCommandLineArgs();
         string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+
+        if (Arg("--setup") is { } step)
+        {
+            var setup = new SetupViewModel(vm.CreateSettings()) { StepIndex = int.Parse(step) };
+            var window = new SetupWindow(setup) { Owner = this };
+            window.Show();
+            await Task.Delay(1500);
+            Render(window, path);
+            Application.Current.Shutdown();
+            return;
+        }
+        if (args.Contains("--project-setup") && vm.CreateProjectSetup() is { } project)
+        {
+            var window = new ProjectSetupWindow(project) { Owner = this };
+            window.Show();
+            await Task.Delay(1500);
+            Render(window, path);
+            Application.Current.Shutdown();
+            return;
+        }
 
         if (Arg("--settings") is { } page)
         {
