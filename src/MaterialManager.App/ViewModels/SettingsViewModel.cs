@@ -61,8 +61,11 @@ public sealed class SettingsViewModel : ObservableObject
     /// 今のプロジェクトで使っている素材の作者。配布元ルールが無い作者も一覧に並べ、表記方式などを変えられるようにする
     /// （変更しなければ保存しない）
     /// </param>
-    public SettingsViewModel(CreditConfig raw, IEnumerable<string>? knownCategories = null, IEnumerable<string>? projectAuthors = null)
+    /// <param name="eagleNotes">今のプロジェクトの素材の Eagle のメモ（作者ごと）。配布元ルールに読み取り専用で出す</param>
+    public SettingsViewModel(CreditConfig raw, IEnumerable<string>? knownCategories = null, IEnumerable<string>? projectAuthors = null,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? eagleNotes = null)
     {
+        this.eagleNotes = eagleNotes ?? new Dictionary<string, IReadOnlyList<string>>();
         original = Clone(raw);
 
         // 一般
@@ -87,6 +90,7 @@ public sealed class SettingsViewModel : ObservableObject
                      .Where(a => !string.IsNullOrWhiteSpace(a) && !registered.Contains(a) && !raw.SelfAuthors.Contains(a))
                      .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal))
             Sources.Add(SourceSetting.Detected(author));
+        foreach (var s in Sources) AttachEagleNotes(s);
         SelectedSource = Sources.FirstOrDefault();
         foreach (var (id, w) in raw.Works) Works.Add(new WorkSetting { Id = id, Title = w.Title ?? "", Author = w.Author ?? "", Category = w.Category ?? "" });
         foreach (var p in raw.Pinned)
@@ -169,9 +173,21 @@ public sealed class SettingsViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(author)) return;
         var source = Sources.FirstOrDefault(s => s.Name.Trim().Equals(author, StringComparison.OrdinalIgnoreCase))
                      ?? Sources.FirstOrDefault(s => Names(s.AliasesText).Contains(author, StringComparer.OrdinalIgnoreCase));
-        if (source is null) Sources.Add(source = SourceSetting.Detected(author));
+        if (source is null)
+        {
+            Sources.Add(source = SourceSetting.Detected(author));
+            AttachEagleNotes(source);
+        }
         SelectedSource = source;
     }
+
+    readonly IReadOnlyDictionary<string, IReadOnlyList<string>> eagleNotes;
+
+    /// <summary>ルールの名前・別名の作者の素材の Eagle のメモを付ける</summary>
+    void AttachEagleNotes(SourceSetting s) =>
+        s.EagleNotes = Names(s.AliasesText).Prepend(s.Name.Trim())
+            .SelectMany(n => eagleNotes.FirstOrDefault(kv => kv.Key.Equals(n, StringComparison.OrdinalIgnoreCase)).Value ?? [])
+            .Distinct().ToList();
 
     /// <summary>ほかのページへのリンク（パラメーターはページ番号）</summary>
     public ICommand GoToPageCommand { get; }
@@ -498,6 +514,30 @@ public sealed class SourceSetting : ObservableObject
     public string DefaultContentId { get => defaultContentId; set => Set(ref defaultContentId, value); }
     /// <summary>クレジットに出す配布元の URL（表記方式「制作者［URL］」「制作者＋URL」）</summary>
     public string Url { get => url; set => Set(ref url, value); }
+
+    string note = "";
+    /// <summary>自由に書けるメモ（利用規約など）。クレジット文には出さない</summary>
+    public string Note { get => note; set => Set(ref note, value); }
+
+    IReadOnlyList<string> eagleNotes = [];
+    /// <summary>この作者の素材の Eagle のメモ（読み取り専用。保存しない）</summary>
+    public IReadOnlyList<string> EagleNotes
+    {
+        get => eagleNotes;
+        set { if (Set(ref eagleNotes, value)) OnPropertyChanged(nameof(HasEagleNotes)); }
+    }
+    public bool HasEagleNotes => EagleNotes.Count > 0;
+
+    /// <summary>Eagle のメモをこのルールのメモの末尾に追加する（押したときだけ。同じ内容が入っていれば何もしない）</summary>
+    public void AppendNote(string text)
+    {
+        text = text.Trim();
+        if (text.Length == 0 || Note.Contains(text, StringComparison.Ordinal)) return;
+        Note = Note.Trim().Length == 0 ? text : Note.TrimEnd() + "\n" + text;
+    }
+
+    public ICommand AppendNoteCommand => appendNoteCommand ??= new RelayCommand(p => { if (p is string t) AppendNote(t); });
+    ICommand? appendNoteCommand;
     public bool AllowShorten { get => allowShorten; set { if (Set(ref allowShorten, value)) OnPropertyChanged(nameof(Summary)); } }
 
     /// <summary>
@@ -575,6 +615,7 @@ public sealed class SourceSetting : ObservableObject
         DefaultContentId = r.DefaultContentId ?? "",
         AllowShorten = r.AllowShorten,
         Url = r.Url ?? "",
+        Note = r.Note ?? "",
     };
 
     public SourceRule ToRule() => new()
@@ -593,6 +634,7 @@ public sealed class SourceSetting : ObservableObject
         DefaultContentId = string.IsNullOrWhiteSpace(DefaultContentId) ? null : DefaultContentId.Trim(),
         AllowShorten = AllowShorten,
         Url = string.IsNullOrWhiteSpace(Url) ? null : Url.Trim(),
+        Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim().Replace("\r\n", "\n"),
     };
 }
 

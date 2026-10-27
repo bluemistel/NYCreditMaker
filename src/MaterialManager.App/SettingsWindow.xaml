@@ -291,6 +291,32 @@
                                 </StackPanel>
                             </DockPanel>
 
+                            <TextBlock Text="メモ" Style="{StaticResource App.Text.Section}" />
+                            <TextBox Style="{StaticResource FieldMulti}" FontFamily="{StaticResource App.Font.Body}" MinHeight="80"
+                                     Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="メモ（利用規約・クレジットの書き方の指定など）"
+                                     materialDesign:HintAssist.HelperText="自由に書けます。クレジット文には出ません" />
+                            <!-- Eagle のメモは写さずに毎回読み直して見せる（写すと Eagle 側を直したときに古い内容が残るため） -->
+                            <StackPanel Margin="0,0,0,22" Visibility="{Binding HasEagleNotes, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,6"
+                                           Text="この作者の素材の Eagle のメモ（今のプロジェクトから・読み取り専用）" />
+                                <ItemsControl ItemsSource="{Binding EagleNotes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource App.Brush.Background}" CornerRadius="6" Padding="10,6" Margin="0,0,0,6">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignFlatButton}" Height="28" Padding="8,0" Margin="8,0,0,0"
+                                                            VerticalAlignment="Top" Content="メモに追加" ToolTip="このメモを上のメモ欄の末尾に追加します（Eagle は変更しません）"
+                                                            Command="{Binding DataContext.SelectedSource.AppendNoteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}" />
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxHeight="96" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
                             <TextBlock Text="その他" Style="{StaticResource App.Text.Section}" />
                             <ComboBox Style="{StaticResource FieldCombo}" IsEditable="True" Text="{Binding Category, UpdateSourceTrigger=LostFocus}"
                                       ItemsSource="{Binding DataContext.CategoryNames, RelativeSource={RelativeSource AncestorType=Window}}"

@@ -176,6 +176,9 @@ public sealed class SourceRule
     /// 空なら素材の URL（上書きの URL か Eagle の URL）のサイトのトップ（https://ホスト名）を使う
     /// </summary>
     public string? Url { get; set; }
+
+    /// <summary>自由に書けるメモ（利用規約・クレジットの書き方の指定など）。クレジット文には出さない</summary>
+    public string? Note { get; set; }
 }
 
 public sealed class WorkInfo

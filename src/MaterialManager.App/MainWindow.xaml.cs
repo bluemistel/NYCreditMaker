@@ -150,6 +150,7 @@ public partial class MainWindow : Window
         {
             var settings = vm.CreateSettings();
             settings.PageIndex = int.Parse(page);
+            if (Arg("--source") is { } source) settings.SelectSourceFor(source);
             var window = new SettingsWindow(settings, vm.ConfigPath) { Owner = this, Height = args.Contains("--compact") ? 820 : 1300 };
             window.Show();
             await Task.Delay(1500);

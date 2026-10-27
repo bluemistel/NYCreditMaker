@@ -709,7 +709,18 @@ public sealed class MainViewModel : ObservableObject
         store.LoadRaw(),
         Rows.Select(r => r.Category),
         // クレジットに載る素材の作者（配布元ルールが無い作者も設定画面に並べる）
-        Rows.Where(r => r.Status is ResolveStatus.Resolved or ResolveStatus.Unresolved).Select(r => r.Author!).Where(a => a is not null));
+        Rows.Where(r => r.Status is ResolveStatus.Resolved or ResolveStatus.Unresolved).Select(r => r.Author!).Where(a => a is not null),
+        EagleNotesByAuthor());
+
+    /// <summary>
+    /// 今のプロジェクトの素材の Eagle のメモを作者ごとに（設定画面の配布元ルールに読み取り専用で出す）。
+    /// Eagle の内容は写さず、開くたびに読み直す
+    /// </summary>
+    Dictionary<string, IReadOnlyList<string>> EagleNotesByAuthor() =>
+        Rows.SelectMany(r => r.Members)
+            .Where(m => m.Author is not null && !string.IsNullOrWhiteSpace(m.EagleNote))
+            .GroupBy(m => m.Author!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(m => m.EagleNote!.Trim()).Distinct().ToList(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>設定画面の内容を config.json に保存し、読み直す（シーンの扱いが変わることがあるので ymmp も読み直す）</summary>
     public async Task ApplySettingsAsync(SettingsViewModel settings)

@@ -142,6 +142,33 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void 配布元ルールのメモを保存しEagleのメモは読むだけで押したときだけ追加する()
+    {
+        var raw = DefaultConfig();
+        raw.Sources[1].Note = "商用は20点まで";
+        var notes = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["いらすとや"] = ["利用規約: https://example.com/terms", "商用は20点まで"],
+            ["素材配布元A"] = ["クレジット表記は不要"],
+        };
+        var vm = new SettingsViewModel(raw, projectAuthors: ["素材配布元A"], eagleNotes: notes);
+
+        var irasutoya = vm.Sources.Single(s => s.Name == "いらすとや");
+        Assert.Equal("商用は20点まで", irasutoya.Note);
+        Assert.Equal(2, irasutoya.EagleNotes.Count);
+        // 開いただけではルールのメモは変わらない（Eagle の内容は写さない）
+        Assert.Equal("商用は20点まで", vm.ToConfig().Sources.Single(s => s.Name == "いらすとや").Note);
+
+        irasutoya.AppendNoteCommand.Execute("利用規約: https://example.com/terms");
+        irasutoya.AppendNoteCommand.Execute("商用は20点まで");
+        Assert.Equal("商用は20点まで\n利用規約: https://example.com/terms", vm.ToConfig().Sources.Single(s => s.Name == "いらすとや").Note);
+
+        // ルールの無い作者にも Eagle のメモが付く
+        Assert.Equal(["クレジット表記は不要"], vm.Sources.Single(s => s.Name == "素材配布元A").EagleNotes);
+        Assert.False(vm.Sources.Single(s => s.Name == "効果音ラボ").HasEagleNotes);
+    }
+
+    [Fact]
     public void 折り畳んだ詳細設定の見出しに入力済みの項目を出す()
     {
         var vm = new SettingsViewModel(DefaultConfig());
