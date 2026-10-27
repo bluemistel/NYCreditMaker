@@ -11,13 +11,24 @@ public sealed class FormatTests
         new() { Category = category, Title = title, Author = author, ContentIds = [.. ids] };
 
     [Fact]
+    public void 既定の書式は作品IDを括弧で囲み複数ならスペースで区切る()
+    {
+        // ニコニコの概要欄は「素材名_nc123」だと作品IDのリンクにならないため
+        var f = new FormatSettings();
+        Assert.Equal("素材名(nc9999999)@配布元", CreditBuilder.Fill(f.Item, "素材名", ["nc9999999"], "配布元", "@"));
+        Assert.Equal("素材名(nc9999999 im9999998)@配布元", CreditBuilder.Fill(f.Item, "素材名", ["nc9999999", "im9999998"], "配布元", "@"));
+        Assert.Equal("素材名@配布元", CreditBuilder.Fill(f.Item, "素材名", [], "配布元", "@"));
+        Assert.Equal("素材名(nc9999999)", CreditBuilder.Fill(f.GroupItem, "素材名", ["nc9999999"], null, "@"));
+    }
+
+    [Fact]
     public void 分類の見出しに記号を付けられる()
     {
         var config = new CreditConfig { Format = { CategoryHeader = "■{category}" } };
         var text = new CreditBuilder(config).BuildText([Line("画像", "教室", "みんちりえ", "nc295951")], ["CeVIO AI ささら"], Profile).Text;
 
         Assert.Contains("■キャスト\n・CeVIO AI ささら", text);
-        Assert.Contains("■画像\n・教室_nc295951@みんちりえ", text);
+        Assert.Contains("■画像\n・教室(nc295951)@みんちりえ", text);
     }
 
     [Fact]

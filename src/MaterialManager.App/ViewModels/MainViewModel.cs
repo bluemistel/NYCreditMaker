@@ -35,6 +35,8 @@ public sealed class MainViewModel : ObservableObject
     {
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = o => o is MaterialRow r && Filter(r);
+        // 既定はクレジット文と同じ並び（列見出しで並べ替えても「並びをリセット」で戻せる）
+        RowsView.SortDescriptions.Add(CreditSort);
 
         OpenCommand = new RelayCommand(OpenDialog, () => !IsBusy);
         OpenRecentCommand = new RelayCommand(p => { if (p is string path) _ = LoadAsync(path, rescan: true); });
@@ -46,6 +48,12 @@ public sealed class MainViewModel : ObservableObject
         SaveEditCommand = new RelayCommand(SaveEdit, () => Selected is not null && !IsBusy);
         ClearEditCommand = new RelayCommand(ClearEdit, () => Selected?.HasEdit == true && !IsBusy);
         ShowAllCategoriesCommand = new RelayCommand(() => SetAllCategories(true));
+        MoveUpCommand = new RelayCommand(p => { if (p is MaterialRow r) MoveRow(r, -1); });
+        MoveDownCommand = new RelayCommand(p => { if (p is MaterialRow r) MoveRow(r, 1); });
+        ResetOrderCommand = new RelayCommand(ResetOrder, () => HasManualOrder && !IsBusy);
+        MoveCastUpCommand = new RelayCommand(p => { if (p is CastRow r) MoveCast(r, -1); });
+        MoveCastDownCommand = new RelayCommand(p => { if (p is CastRow r) MoveCast(r, 1); });
+        ResetCastOrderCommand = new RelayCommand(ResetCastOrder, () => HasManualCastOrder && !IsBusy);
 
         // 共通記入欄は入力が止まってから保存・再計算する
         commonTextTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -148,7 +156,13 @@ public sealed class MainViewModel : ObservableObject
     public bool ShowExcluded { get => showExcluded; set { if (Set(ref showExcluded, value)) RefreshFilter(); } }
 
     string searchText = "";
-    public string SearchText { get => searchText; set { if (Set(ref searchText, value)) RefreshFilter(); } }
+    /// <summary>検索欄。× ボタン（MaterialDesign のクリアボタン）は null を入れるので空文字として扱う</summary>
+    public string SearchText { get => searchText; set { if (Set(ref searchText, value ?? "")) RefreshFilter(); } }
+
+    /// <summary>検索語（スペース区切りで AND）がすべて text に含まれるか。検索語が空なら常に一致</summary>
+    public static bool MatchesSearch(string? query, string text) =>
+        (query ?? "").Split([' ', '　'], StringSplitOptions.RemoveEmptyEntries)
+            .All(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
 
     string resolvedLabel = "判明", unresolvedLabel = "作者不明", unrecordedLabel = "未記録", excludedLabel = "除外";
     public string ResolvedLabel { get => resolvedLabel; private set => Set(ref resolvedLabel, value); }
@@ -170,12 +184,7 @@ public sealed class MainViewModel : ObservableObject
     bool Filter(MaterialRow r)
     {
         if (!IsCategoryVisible(r.Category)) return false;
-        if (SearchText.Length > 0)
-        {
-            var words = SearchText.Split([' ', '　'], StringSplitOptions.RemoveEmptyEntries);
-            var text = r.SearchText;
-            if (!words.All(w => text.Contains(w, StringComparison.OrdinalIgnoreCase))) return false;
-        }
+        if (!MatchesSearch(SearchText, r.SearchText)) return false;
         if (touched.Contains(r.UnitKey)) return true;
         return r.Status switch
         {
@@ -232,13 +241,22 @@ public sealed class MainViewModel : ObservableObject
     public bool DecisionExclude { get => Selected?.Decision == ProjectDecision.Exclude; set { if (value) SetDecision(Selected, ProjectDecision.Exclude); } }
 
     // 上書き（全プロジェクト共通）。空欄は自動判定
-    string editAuthor = "", editTitle = "", editCategory = "", editIds = "";
-    bool editExclude;
+    string editAuthor = "", editTitle = "", editCategory = "", editIds = "", editUrl = "";
+    bool editExclude, editReflectUrl = true;
     public string EditAuthor { get => editAuthor; set => Set(ref editAuthor, value); }
     public string EditTitle { get => editTitle; set => Set(ref editTitle, value); }
     public string EditCategory { get => editCategory; set => Set(ref editCategory, value); }
     public string EditIds { get => editIds; set => Set(ref editIds, value); }
     public bool EditExclude { get => editExclude; set => Set(ref editExclude, value); }
+    /// <summary>ダウンロード元の URL（Eagle が無い・Eagle の URL が空のときに手で入れる）</summary>
+    public string EditUrl { get => editUrl; set => Set(ref editUrl, value); }
+    /// <summary>保存するとき URL を配布元ルール（ダウンロード元のドメイン・クレジットに出す URL）にも入れる</summary>
+    public bool EditReflectUrl { get => editReflectUrl; set => Set(ref editReflectUrl, value); }
+
+    /// <summary>URL 欄の下の説明（今使っている URL）</summary>
+    public string EditUrlHelp => Selected?.Primary.EagleUrl is { } eu
+        ? "Eagle の URL: " + eu + "（入力すると、こちらより優先）"
+        : "Eagle の URL がありません。配布ページの URL を入れると、配布元ルールのドメインと照合します";
 
     /// <summary>config.json 側に手書きの上書きがある場合の注意</summary>
     public string? ConfigOverrideNote =>
@@ -326,6 +344,7 @@ public sealed class MainViewModel : ObservableObject
                 UpdateRows(result);
             }
             ApplyCast(result);
+            ApplyOrder(result);
             ApplyCredit(result);
             RebuildCategoryFilters();
             UpdateCounts();
@@ -350,6 +369,97 @@ public sealed class MainViewModel : ObservableObject
         {
             if (version == loadVersion) IsBusy = false;
         }
+    }
+
+    // ---- 並び順（クレジット順・手動の並べ替え）
+    static readonly SortDescription CreditSort = new(nameof(MaterialRow.CreditSortKey), ListSortDirection.Ascending);
+
+    public ICommand MoveUpCommand { get; }
+    public ICommand MoveDownCommand { get; }
+    public ICommand ResetOrderCommand { get; }
+    public ICommand MoveCastUpCommand { get; }
+    public ICommand MoveCastDownCommand { get; }
+    public ICommand ResetCastOrderCommand { get; }
+
+    bool isCreditOrder = true;
+    /// <summary>一覧がクレジット順に並んでいる（列見出しで並べ替えていない）。このときだけ ↑↓ を出す</summary>
+    public bool IsCreditOrder { get => isCreditOrder; set => Set(ref isCreditOrder, value); }
+
+    /// <summary>このプロジェクトで手動に並べ替えた（「自動の並びに戻す」を押せる）</summary>
+    public bool HasManualOrder => ProjectPath is { } p && store.HasOrder(p);
+    public bool HasManualCastOrder => ProjectPath is { } p && store.HasCastOrder(p);
+
+    /// <summary>「並びをリセット」: 列見出しでの並べ替えをやめてクレジット順に戻す（手動の並びはそのまま）</summary>
+    public void ResetListSort()
+    {
+        RowsView.SortDescriptions.Clear();
+        RowsView.SortDescriptions.Add(CreditSort);
+        IsCreditOrder = true;
+    }
+
+    /// <summary>クレジット順の並びと、↑↓ を押せるかを行に入れる</summary>
+    void ApplyOrder(PipelineResult result)
+    {
+        // 分類の順（設定の並び順 → 名前順）。載らない素材も同じ分類の末尾に並べる
+        var categories = Rows.Select(r => r.Category).Distinct().OrderBy(CategoryRank).ThenBy(c => c, StringComparer.Ordinal)
+            .Select((c, i) => (c, i)).ToDictionary(x => x.c, x => (long)x.i);
+        var positions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < result.CreditOrder.Count; i++)
+            foreach (var k in result.CreditOrder[i].Keys) positions.TryAdd(k, i);
+        foreach (var r in Rows)
+        {
+            var inCredit = positions.TryGetValue(r.UnitKey, out var pos);
+            var rest = 500_000 + r.Status switch
+            {
+                ResolveStatus.Unresolved => 0,
+                ResolveStatus.Unrecorded => 1,
+                ResolveStatus.Resolved => 2,
+                _ => 3,
+            };
+            r.CreditSortKey = categories.GetValueOrDefault(r.Category) * 1_000_000 + (inCredit ? pos : rest);
+            r.CanMoveUp = inCredit && CreditOrdering.CanMove(result.CreditOrder, r.UnitKey, -1);
+            r.CanMoveDown = inCredit && CreditOrdering.CanMove(result.CreditOrder, r.UnitKey, 1);
+        }
+        foreach (var c in CastRows)
+        {
+            c.CanMoveUp = CreditOrdering.CanMove(result.CastOrder, c.CharacterName, -1);
+            c.CanMoveDown = CreditOrdering.CanMove(result.CastOrder, c.CharacterName, 1);
+        }
+        OnPropertyChanged(nameof(HasManualOrder));
+        OnPropertyChanged(nameof(HasManualCastOrder));
+    }
+
+    /// <summary>↑↓: 同じ分類の中で1つ上/下へ（隣が別の制作者なら制作者のまとまりごと入れ替える）</summary>
+    void MoveRow(MaterialRow row, int direction)
+    {
+        if (ProjectPath is not { } path || last is null || IsBusy) return;
+        if (CreditOrdering.Move(last.CreditOrder, row.UnitKey, direction) is not { } order) return;
+        store.SetOrder(path, order);
+        touched.Add(row.UnitKey);
+        SaveAndRefresh("並び順を保存しました（このプロジェクトだけ）");
+    }
+
+    void MoveCast(CastRow row, int direction)
+    {
+        if (ProjectPath is not { } path || last is null || IsBusy) return;
+        if (CreditOrdering.Move(last.CastOrder, row.CharacterName, direction) is not { } order) return;
+        store.SetCastOrder(path, order);
+        SaveAndRefresh("キャストの並び順を保存しました（このプロジェクトだけ）");
+    }
+
+    /// <summary>「自動の並びに戻す」: このプロジェクトの手動の並びを消す</summary>
+    void ResetOrder()
+    {
+        if (ProjectPath is not { } path) return;
+        store.SetOrder(path, []);
+        SaveAndRefresh("自動の並び（素材の多い制作者順・作品名順）に戻しました");
+    }
+
+    void ResetCastOrder()
+    {
+        if (ProjectPath is not { } path) return;
+        store.SetCastOrder(path, []);
+        SaveAndRefresh("キャストを自動の並び（ymmp の登場順）に戻しました");
     }
 
     // ---- 初回設定・プロジェクト設定
@@ -604,6 +714,8 @@ public sealed class MainViewModel : ObservableObject
         EditCategory = ov?.Category ?? "";
         EditIds = ov?.ContentIds is { } ids ? string.Join(" ", ids) : "";
         EditExclude = ov?.Exclude == true;
+        EditUrl = ov?.Url ?? "";
+        OnPropertyChanged(nameof(EditUrlHelp));
     }
 
     void SaveEdit()
@@ -616,6 +728,12 @@ public sealed class MainViewModel : ObservableObject
             Notify("作品ID の形式が違います（sm/nc/im/td + 数字）: " + string.Join(" ", invalid));
             return;
         }
+        var url = Blank(EditUrl);
+        if (url is not null && CreditBuilder.SiteUrl(url) is null)
+        {
+            Notify("URL は http:// か https:// から始めてください: " + url);
+            return;
+        }
         store.SetOverride(Selected.OverrideKey, new MaterialOverride
         {
             Author = Blank(EditAuthor),
@@ -623,9 +741,33 @@ public sealed class MainViewModel : ObservableObject
             Category = Blank(EditCategory),
             ContentIds = ids.Count > 0 ? ids : null,
             Exclude = EditExclude ? true : null,
+            Url = url,
         });
         touched.Add(Selected.UnitKey);
-        SaveAndRefresh("上書きを保存しました");
+        var reflected = url is not null && EditReflectUrl ? ReflectUrlToRule(Blank(EditAuthor) ?? Selected.Author, url) : null;
+        SaveAndRefresh(reflected is null ? "上書きを保存しました" : "上書きを保存しました。" + reflected);
+    }
+
+    /// <summary>URL を配布元ルールに入れて config.json に保存する。結果の説明を返す（反映しなかったら理由）</summary>
+    string ReflectUrlToRule(string? author, string url)
+    {
+        if (author is null) return "作者が分からないため、配布元ルールには反映していません（作者も入力してください）";
+        try
+        {
+            var raw = store.LoadRaw();
+            if (SourceUrlReflector.Reflect(raw, author, url) is not { } r) return "";
+            store.SaveConfig(raw);
+            var parts = new List<string>();
+            if (r.CreatedRule) parts.Add($"配布元ルール「{author}」を作成");
+            if (r.AddedDomain is { } d) parts.Add($"ドメイン {d} を追加");
+            if (r.SetUrl) parts.Add($"クレジットに出す URL を {r.Rule.Url} に設定");
+            if (r.SkippedSharedHost) parts.Add("多くの作者が使うサイトのためドメインは追加していません");
+            return parts.Count == 0 ? "配布元ルールは変更ありません" : string.Join("、", parts) + "しました";
+        }
+        catch (Exception ex)
+        {
+            return "配布元ルールに反映できませんでした: " + ex.Message;
+        }
     }
 
     void ClearEdit()

@@ -84,6 +84,7 @@
 
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     <controls:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+    <controls:InvertBoolConverter x:Key="InvertBool" />
 
     <!-- ===== 状態表示（アイコン＋文字）。DataContext に Status / StatusLabel を持つ行に使う ===== -->
     <DataTemplate x:Key="App.StatusTemplate">
@@ -255,5 +256,20 @@
         <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Foreground" Value="{StaticResource App.Brush.TextSecondary}" />
+    </Style>
+    <!-- 編集できる表（最下行に入力すると追加、右クリック「この行を削除」・Delete キーで削除） -->
+    <Style x:Key="EditGrid" TargetType="DataGrid" BasedOn="{StaticResource MaterialDesignDataGrid}">
+        <Setter Property="AutoGenerateColumns" Value="False" />
+        <Setter Property="CanUserAddRows" Value="True" />
+        <Setter Property="CanUserDeleteRows" Value="True" />
+        <Setter Property="HeadersVisibility" Value="Column" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource App.Brush.Divider}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="materialDesign:DataGridAssist.CellPadding" Value="10,6" />
+        <Setter Property="materialDesign:DataGridAssist.ColumnHeaderPadding" Value="10,8" />
+        <Setter Property="MinHeight" Value="160" />
+        <Setter Property="controls:GridRowMenu.IsEnabled" Value="True" />
     </Style>
 </ResourceDictionary>

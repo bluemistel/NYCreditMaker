@@ -120,6 +120,8 @@ public sealed class ResolvedMaterial
 
     public string? EagleId { get; set; }
     public string? EagleUrl { get; set; }
+    /// <summary>素材のダウンロード元の URL（上書きの URL、無ければ Eagle の URL）</summary>
+    public string? Url { get; set; }
     public string? EagleNote { get; set; }
     public IReadOnlyList<string> EagleTags { get; set; } = [];
     public bool IsSelf { get; set; }

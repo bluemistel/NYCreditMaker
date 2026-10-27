@@ -47,6 +47,14 @@ public sealed class MaterialRow : ObservableObject
         OnPropertyChanged(string.Empty);
     }
 
+    // ---- クレジット順（一覧の既定の並び）と手動の並べ替え
+    long creditSortKey;
+    bool canMoveUp, canMoveDown;
+    /// <summary>クレジット文と同じ順に並べるためのキー（分類の順 → クレジット文での位置。載らない素材は分類の末尾）</summary>
+    public long CreditSortKey { get => creditSortKey; set => Set(ref creditSortKey, value); }
+    public bool CanMoveUp { get => canMoveUp; set => Set(ref canMoveUp, value); }
+    public bool CanMoveDown { get => canMoveDown; set => Set(ref canMoveDown, value); }
+
     public ResolveStatus Status => Primary.Status;
     public string StatusLabel => Label(Status);
     public string Category => Primary.Category;
@@ -150,6 +158,10 @@ public sealed class CastRow : ObservableObject
         entry = e;
         OnPropertyChanged(string.Empty);
     }
+
+    bool canMoveUp, canMoveDown;
+    public bool CanMoveUp { get => canMoveUp; set => Set(ref canMoveUp, value); }
+    public bool CanMoveDown { get => canMoveDown; set => Set(ref canMoveDown, value); }
 
     public string CharacterName => entry.Member.CharacterName;
     public int UseCount => entry.Member.UseCount;

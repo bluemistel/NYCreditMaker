@@ -34,9 +34,13 @@ public sealed class ProjectDecisions
     public List<string> AlwaysUsedTimelines { get; set; } = [];
     /// <summary>プロジェクト設定（シーン・キャラクターの確認）を済ませた</summary>
     public bool Reviewed { get; set; }
+    /// <summary>手動で並べたクレジットの順（一覧の行キー）</summary>
+    public List<string> Order { get; set; } = [];
+    /// <summary>手動で並べたキャストの順（キャラクター名）</summary>
+    public List<string> CastOrder { get; set; } = [];
 
     internal bool IsEmpty => Include.Count == 0 && Exclude.Count == 0 && string.IsNullOrEmpty(CommonText)
-                             && AlwaysUsedTimelines.Count == 0 && !Reviewed;
+                             && AlwaysUsedTimelines.Count == 0 && !Reviewed && Order.Count == 0 && CastOrder.Count == 0;
 }
 
 public enum ProjectDecision
@@ -116,6 +120,8 @@ public sealed class ConfigStore
                 Exclude = d.Exclude,
                 CommonText = d.CommonText,
                 AlwaysUsedTimelines = d.AlwaysUsedTimelines,
+                Order = d.Order,
+                CastOrder = d.CastOrder,
             });
         return config;
     }
@@ -200,6 +206,23 @@ public sealed class ConfigStore
     public bool IsReviewed(string projectPath) => Edits.Projects.TryGetValue(projectPath, out var d) && d.Reviewed;
 
     public void MarkReviewed(string projectPath) => Decisions(projectPath).Reviewed = true;
+
+    /// <summary>手動で並べたクレジットの順。空にすると自動の並びに戻る</summary>
+    public void SetOrder(string projectPath, IEnumerable<string> order)
+    {
+        Decisions(projectPath).Order = order.ToList();
+        if (Edits.Projects[projectPath].IsEmpty) Edits.Projects.Remove(projectPath);
+    }
+
+    /// <summary>手動で並べたキャストの順。空にすると ymmp の登場順に戻る</summary>
+    public void SetCastOrder(string projectPath, IEnumerable<string> order)
+    {
+        Decisions(projectPath).CastOrder = order.ToList();
+        if (Edits.Projects[projectPath].IsEmpty) Edits.Projects.Remove(projectPath);
+    }
+
+    public bool HasOrder(string projectPath) => Edits.Projects.TryGetValue(projectPath, out var d) && d.Order.Count > 0;
+    public bool HasCastOrder(string projectPath) => Edits.Projects.TryGetValue(projectPath, out var d) && d.CastOrder.Count > 0;
 
     ProjectDecisions Decisions(string projectPath)
     {

@@ -55,7 +55,27 @@ public partial class MainWindow : Window
 
     async void OnOpenProjectSetup(object sender, RoutedEventArgs e) => await ViewModel.OpenProjectSetupAsync();
 
-    async void OnOpenSettings(object sender, RoutedEventArgs e)
+    /// <summary>列見出しで並べ替えたらクレジット順ではなくなる（↑↓ を隠す）</summary>
+    void OnMaterialSorting(object sender, System.Windows.Controls.DataGridSortingEventArgs e) => ViewModel.IsCreditOrder = false;
+
+    /// <summary>「並びをリセット」: クレジット順に戻し、列見出しの並べ替えの印も消す</summary>
+    void OnResetListSort(object sender, RoutedEventArgs e)
+    {
+        foreach (var column in MaterialGrid.Columns) column.SortDirection = null;
+        ViewModel.ResetListSort();
+    }
+
+    async void OnOpenSettings(object sender, RoutedEventArgs e) => await OpenSettingsAsync();
+
+    /// <summary>判定内容の「配布元ルールを編集」: 作者が分かればその作者のルールを選んだ状態で開く</summary>
+    async void OnEditSourceRule(object sender, RoutedEventArgs e)
+    {
+        var author = ViewModel.Selected?.Author;
+        await OpenSettingsAsync(s => s.SelectSourceFor(author));
+    }
+
+    /// <param name="prepare">開く前にページや選択を決める</param>
+    async Task OpenSettingsAsync(Action<SettingsViewModel>? prepare = null)
     {
         SettingsViewModel settings;
         try { settings = ViewModel.CreateSettings(); }
@@ -64,6 +84,7 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "config.json を読めません。\n" + ex.Message, "設定");
             return;
         }
+        prepare?.Invoke(settings);
         var window = new SettingsWindow(settings, ViewModel.ConfigPath) { Owner = this };
         if (window.ShowDialog() == true) await ViewModel.ApplySettingsAsync(settings);
         else if (window.RequestedSetup) await ShowSetupAsync(settings);

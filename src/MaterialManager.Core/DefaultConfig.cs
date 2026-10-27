@@ -11,7 +11,8 @@ public static class DefaultConfig
 
     public static CreditConfig Create() => new()
     {
-        CategoryOrder = ["立ち絵", "MMD", "BGM", "音声", "画像", "動画", "編集ソフト", "映像エフェクト", "音声エフェクト", "プラグイン", "その他"],
+        // 見た目の素材 → 音声 → エフェクト・プラグイン → 編集ソフト（YMM4 は必ず入る）→ その他
+        CategoryOrder = ["立ち絵", "画像", "動画", "音声", "BGM", "映像エフェクト", "音声エフェクト", "プラグイン", "編集ソフト", "その他"],
         HiddenCategories = ["カスタムボイス", "フォント"],
         Sources =
         [

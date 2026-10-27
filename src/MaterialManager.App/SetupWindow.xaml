@@ -264,8 +264,14 @@
                                Text="ニコニコの概要欄の上限は全角 1200 文字で、改行や &amp; を HTML に変換してから数えます（「HTML で数える」）。YouTube は半角 @ がメンションになるので全角 ＠ がおすすめです。" />
                 </StackPanel>
 
-                <!-- 5. フォルダ -->
+                <!-- 5. 固定項目 -->
                 <StackPanel Visibility="{Binding StepIndex, Converter={StaticResource StepVisibility}, ConverterParameter=4}">
+                    <TextBlock Text="毎回載せるものはありますか？" Style="{StaticResource PageTitle}" />
+                    <controls:PinnedEditor DataContext="{Binding Settings}" />
+                </StackPanel>
+
+                <!-- 6. フォルダ -->
+                <StackPanel Visibility="{Binding StepIndex, Converter={StaticResource StepVisibility}, ConverterParameter=5}">
                     <TextBlock Text="フォルダ（通常は空欄のままで大丈夫です）" Style="{StaticResource PageTitle}" />
                     <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18" TextWrapping="Wrap"
                                Text="YMM4 のフォルダと立ち絵のまとめ方は、プロジェクトを開いたときに自動で見つけます。見つからなかったときや、立ち絵がうまくまとまらないときだけ指定してください。" />

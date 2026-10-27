@@ -22,6 +22,8 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.StartsWith("// ", File.ReadAllText(template));
         var config = store.Load();
         Assert.Equal(["効果音ラボ", "いらすとや", "イラストAC"], config.Sources.Select(s => s.Name));
+        // 見た目の素材 → 音声 → エフェクト・プラグイン → 編集ソフト → その他。MMD は扱う人が少ないので既定に入れない
+        Assert.Equal(["立ち絵", "画像", "動画", "音声", "BGM", "映像エフェクト", "音声エフェクト", "プラグイン", "編集ソフト", "その他"], config.CategoryOrder);
         Assert.Equal("", config.Ymm4Directory);
         Assert.Empty(config.SelfAuthors);
         Assert.Empty(config.TachieRoots);

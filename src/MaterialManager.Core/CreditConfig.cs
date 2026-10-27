@@ -79,7 +79,7 @@ public sealed class CreditConfig
     /// <summary>キャラクター名 → 音声エンジン表記（YMM4 で「なし」にしているカスタムボイス用）</summary>
     public Dictionary<string, CastOverride> Cast { get; set; } = [];
 
-    /// <summary>ymmp に現れないが毎回載せる項目（MMD、編集ソフトなど）</summary>
+    /// <summary>ymmp に現れないが毎回載せる項目（動画制作支援ツールなど）</summary>
     public List<PinnedItem> Pinned { get; set; } = [];
 
     public FormatSettings Format { get; set; } = new();
@@ -129,6 +129,10 @@ public enum DisplayMode
     /// 作品IDが無い素材は作者名だけを載せる
     /// </summary>
     IdsOnly,
+    /// <summary>制作者と配布元の URL を1行（「フリー素材ぱくたそ［ https://www.pakutaso.com ］」）。URL が分からなければ制作者名のみ</summary>
+    AuthorUrl,
+    /// <summary>制作者の次の行に配布元の URL。URL が分からなければ制作者名のみ</summary>
+    AuthorUrlLines,
 }
 
 /// <summary>配布元（作者・サイト）の判定ルール</summary>
@@ -166,13 +170,19 @@ public sealed class SourceRule
 
     /// <summary>個別IDがないときに使う親作品ID（OtoLogic の nc325178 など）</summary>
     public string? DefaultContentId { get; set; }
+
+    /// <summary>
+    /// クレジットに出す配布元の URL（表記方式「制作者［URL］」「制作者＋URL」で使う）。
+    /// 空なら素材の URL（上書きの URL か Eagle の URL）のサイトのトップ（https://ホスト名）を使う
+    /// </summary>
+    public string? Url { get; set; }
 }
 
 public sealed class WorkInfo
 {
     public string? Title { get; set; }
     public string? Author { get; set; }
-    /// <summary>この作品IDを含む素材の分類（MMD のスクリーンショットを「MMD」にするなど）</summary>
+    /// <summary>この作品IDを含む素材の分類（スクリーンショット素材を元の作品と同じ分類にするなど）</summary>
     public string? Category { get; set; }
 }
 
@@ -183,6 +193,8 @@ public sealed class MaterialOverride
     public string? Category { get; set; }
     public List<string>? ContentIds { get; set; }
     public bool? Exclude { get; set; }
+    /// <summary>素材のダウンロード元の URL（Eagle が無い・Eagle の URL が空のときに手で入れる）。配布元ルールのドメインと照合する</summary>
+    public string? Url { get; set; }
 }
 
 /// <summary>キャラクターごとの上書き（キャラクター名で照合するので、別のプロジェクトでも有効）</summary>
@@ -234,6 +246,12 @@ public sealed class ProjectRule
 
     /// <summary>このプロジェクトで、メインから呼ばれていなくても素材に含めるシーン（alwaysUsedTimelines に加える）</summary>
     public List<string> AlwaysUsedTimelines { get; set; } = [];
+
+    /// <summary>手動で並べたクレジットの順（一覧の行キーの並び）。無い素材は自動の並びで後ろ</summary>
+    public List<string> Order { get; set; } = [];
+
+    /// <summary>手動で並べたキャストの順（キャラクター名の並び）</summary>
+    public List<string> CastOrder { get; set; } = [];
 }
 
 public sealed class PinnedItem
@@ -255,15 +273,25 @@ public sealed class FormatSettings
 
     /// <summary>
     /// {title} {ids} {at} {author} を置換。{at} は出力先ごとの authorPrefix（"@" / "＠"）。
-    /// ID が無いときは "_{ids}" が、作者が無いときは "{at}{author}" が消える
+    /// ID が無いときは "({ids})" が、作者が無いときは "{at}{author}" が消える。
+    /// ID は括弧で囲む（ニコニコの概要欄では "_" でつなぐと作品IDのリンクにならないため）
     /// </summary>
-    public string Item { get; set; } = "{title}_{ids}{at}{author}";
+    public string Item { get; set; } = "{title}({ids}){at}{author}";
     public string Summary { get; set; } = "{title}ほか{at}{author}";
 
     /// <summary>表記方式 grouped の見出し行と各行</summary>
     public string GroupHeader { get; set; } = "{author}";
     public string GroupBullet { get; set; } = "・";
-    public string GroupItem { get; set; } = "{title}_{ids}";
+    public string GroupItem { get; set; } = "{title}({ids})";
+
+    /// <summary>表記方式「制作者［URL］」の1行。{author} 制作者 / {url} 配布元の URL</summary>
+    public string AuthorUrl { get; set; } = "{author}［ {url} ］";
+    /// <summary>表記方式「制作者＋URL」。改行で2行に分ける</summary>
+    public string AuthorUrlLines { get; set; } = "{author}\n{url}";
+
+    /// <summary>以前の既定値。"_" でつなぐとニコニコの概要欄で作品IDのリンクにならない</summary>
+    public const string LegacyItem = "{title}_{ids}{at}{author}";
+    public const string LegacyGroupItem = "{title}_{ids}";
 }
 
 /// <summary>出力先ごとの設定（文字数上限、@ の表記）</summary>

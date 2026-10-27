@@ -125,6 +125,9 @@ public sealed partial class MaterialResolver(
         }
 
         var ov = FindOverride(path, e?.Id);
+        // ダウンロード元の URL: 手で入れた URL を Eagle の URL より優先する
+        r.Url = ov?.Url ?? r.EagleUrl;
+        if (ov?.Url is not null) r.Evidence.Add("URL:上書き");
         var y = ymm4.FindForPath(path);
         if (isTachie && y?.Author is null)
             y = ymm4.FindUnder(unitKey).FirstOrDefault(x => x.Author is not null) ?? y;
@@ -146,6 +149,7 @@ public sealed partial class MaterialResolver(
             AddIds(r, y?.ContentId is { } yid ? [yid] : [], "ID:YMM4");
             AddIds(r, names.SelectMany(ContentIds.Extract), "ID:名前");
             if (e is not null) AddIds(r, ContentIds.Extract(e.Url).Concat(ContentIds.Extract(e.Annotation)), "ID:Eagle");
+            if (ov?.Url is { } ou) AddIds(r, ContentIds.Extract(ou), "ID:URL");
         }
 
         // --- 作者
@@ -156,7 +160,7 @@ public sealed partial class MaterialResolver(
         else if (r.ContentIds.Select(id => config.Works.GetValueOrDefault(id)?.Author).FirstOrDefault(a => a is not null) is { } wa)
         { author = wa; r.Evidence.Add("作者:作品ID登録"); }
         else if (names.Select(AtAuthor).FirstOrDefault(a => a is not null) is { } at) { author = at; r.Evidence.Add("作者:@"); }
-        else if (MatchSource(path, names, e) is { } hit) { source = hit.Rule; author = hit.Rule.Name; r.Evidence.Add("作者:" + hit.Why); }
+        else if (MatchSource(path, names, e, r.Url) is { } hit) { source = hit.Rule; author = hit.Rule.Name; r.Evidence.Add("作者:" + hit.Why); }
         else if (e?.FolderNames.Concat(e.Tags).FirstOrDefault(n => n.EndsWith('様')) is { } honored)
         {
             // Eagle で「蒲鉾さちこ様」のように敬称付きで分けているフォルダ・タグは作者名とみなす
@@ -263,9 +267,9 @@ public sealed partial class MaterialResolver(
         return cat;
     }
 
-    (SourceRule Rule, string Why)? MatchSource(string path, List<string> names, EagleItem? e)
+    (SourceRule Rule, string Why)? MatchSource(string path, List<string> names, EagleItem? e, string? url)
     {
-        var host = e is not null && Uri.TryCreate(e.Url, UriKind.Absolute, out var u) ? u.Host : null;
+        var host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : null;
         foreach (var s in config.Sources)
         {
             if (host is not null && s.Domains.Any(d => host.Equals(d, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + d, StringComparison.OrdinalIgnoreCase)))

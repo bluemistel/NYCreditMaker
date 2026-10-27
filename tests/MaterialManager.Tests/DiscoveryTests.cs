@@ -68,7 +68,7 @@ public sealed class DiscoveryTests : IDisposable
         var m = r.Materials.Single(x => x.Source.Key == wipe);
         Assert.Equal(ResolveStatus.Excluded, m.Status);
         Assert.Equal("除外パス", m.ExcludeReason);
-        Assert.Contains("編集ソフト\n・ゆっくりMovieMaker4 Lite_nc236011@饅頭遣い", r.Texts[0].Text);
+        Assert.Contains("編集ソフト\n・ゆっくりMovieMaker4 Lite(nc236011)@饅頭遣い", r.Texts[0].Text);
         Assert.Contains("nc236011", r.IdList);
     }
 

@@ -12,6 +12,12 @@ public sealed class CreditLine
     public List<string> ContentIds { get; init; } = [];
     public bool IsSelf { get; init; }
     public int MaterialCount { get; init; }
+    /// <summary>素材のダウンロード元の URL（まとめた素材のうち最初に見つかったもの）</summary>
+    public string? Url { get; init; }
+    /// <summary>この行にまとめた素材の一覧の行キー（固定項目は空）</summary>
+    public List<string> UnitKeys { get; init; } = [];
+    /// <summary>プロジェクトで手動に並べた順位（無ければ int.MaxValue で自動の並び）</summary>
+    public int Rank { get; init; } = int.MaxValue;
 }
 
 public sealed class CreditText
@@ -48,6 +54,8 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
     {
         var lines = new List<CreditLine>();
         var visible = materials.Where(m => m.IsCreditCandidate && !config.HiddenCategories.Contains(m.Category));
+        var ranks = CreditOrdering.Ranks(config.Projects
+            .Where(p => projectPath.Contains(p.ProjectPattern, StringComparison.OrdinalIgnoreCase)).SelectMany(p => p.Order));
 
         // 作品IDがあればIDで、なければ作者+作品名でまとめる（立ち絵はフォルダ単位）
         foreach (var g in visible.GroupBy(m => (m.Category, Key: m.ContentIds.FirstOrDefault() ?? (m.Author + "|" + UnitTitle(m)))))
@@ -63,6 +71,9 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
                 ContentIds = ids,
                 IsSelf = g.Any(m => m.IsSelf),
                 MaterialCount = g.Count(),
+                Url = g.Select(m => m.Url).FirstOrDefault(u => u is not null),
+                UnitKeys = g.Select(m => m.UnitKey).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                Rank = g.Select(m => ranks.TryGetValue(m.UnitKey, out var r) ? r : int.MaxValue).Min(),
             });
         }
 
@@ -130,13 +141,41 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
     /// キャスト欄（エンジンごとに「CeVIO AI さとうささら/すずきつづみ」）。
     /// 規約の表記があるキャラクターはまとめずに、その文をそのまま1行にする（例: VOICEVOX:冥鳴ひまり）
     /// </summary>
-    public List<string> BuildCast(IEnumerable<CastMember> cast) =>
-        ResolveCast(cast).Where(e => !e.IsExcluded)
-            .GroupBy(e => e.CreditText is { } t ? (Fixed: true, Key: t) : (Fixed: false, Key: e.Engine))
-            .Select(g => g.Key.Fixed
-                ? g.Key.Key
-                : (g.Key.Key.Length > 0 ? g.Key.Key + " " : "") + string.Join("/", g.Select(e => e.DisplayName).Distinct()))
+    public List<string> BuildCast(IEnumerable<CastMember> cast, string projectPath = "") =>
+        BuildCast(OrderCast(ResolveCast(cast), projectPath));
+
+    /// <summary>並べ済みのキャストからキャスト欄を作る</summary>
+    public static List<string> BuildCast(IEnumerable<CastEntry> ordered) =>
+        ordered.Where(e => !e.IsExcluded)
+            .GroupBy(CastGroup)
+            .Select(g => g.First().CreditText is { } fixedText
+                ? fixedText
+                : (g.First().Engine.Length > 0 ? g.First().Engine + " " : "") + string.Join("/", g.Select(e => e.DisplayName).Distinct()))
             .ToList();
+
+    /// <summary>キャスト欄のまとまり（規約の表記があればその文だけで1行、無ければ合成音声ソフトごと）</summary>
+    static string CastGroup(CastEntry e) => e.CreditText is { } t ? "表記:" + t : "ソフト:" + e.Engine;
+
+    /// <summary>
+    /// キャストを並べる。手動の順位（プロジェクトの castOrder）があればそれに従い、無ければ ymmp の登場順。
+    /// 同じ合成音声ソフトのキャラクターはまとめて並ぶ
+    /// </summary>
+    public List<CastEntry> OrderCast(List<CastEntry> entries, string projectPath)
+    {
+        var ranks = CreditOrdering.Ranks(config.Projects
+            .Where(p => projectPath.Length > 0 && projectPath.Contains(p.ProjectPattern, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(p => p.CastOrder));
+        int Rank(CastEntry e) => ranks.TryGetValue(e.Member.CharacterName, out var r) ? r : int.MaxValue;
+        return entries.Select((e, i) => (Entry: e, Index: i))
+            .GroupBy(x => CastGroup(x.Entry))
+            .OrderBy(g => g.Min(x => Rank(x.Entry))).ThenBy(g => g.Min(x => x.Index))
+            .SelectMany(g => g.OrderBy(x => Rank(x.Entry)).ThenBy(x => x.Index).Select(x => x.Entry))
+            .ToList();
+    }
+
+    /// <summary>キャストタブの並べ替えに使う並び</summary>
+    public static List<CreditOrderItem> CastOrder(IEnumerable<CastEntry> ordered) =>
+        ordered.Select(e => new CreditOrderItem("キャスト", CastGroup(e), 0, [e.Member.CharacterName])).ToList();
 
     SourceRule? Source(string author) => config.Sources.FirstOrDefault(s => s.Name == author);
 
@@ -170,17 +209,21 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             var candidate = lines.Where(l => l.Author is not null && !l.IsSelf && (Source(l.Author)?.AllowShorten ?? true))
                 .GroupBy(l => (l.Category, l.Author!))
                 .Select(g => (g.Key, Lines: g.Count(), Mode: modes[g.Key]))
-                .Where(x => x.Mode is not (DisplayMode.AuthorOnly or DisplayMode.IdsOnly) && (x.Lines > 1 || x.Mode == DisplayMode.Summary))
-                .OrderBy(x => x.Mode == DisplayMode.Summary ? 1 : 0)
+                .Where(x => x.Mode is not (DisplayMode.AuthorOnly or DisplayMode.IdsOnly) && (x.Lines > 1 || IsAuthorLevel(x.Mode)))
+                .OrderBy(x => IsAuthorLevel(x.Mode) ? 1 : 0)
                 .ThenByDescending(x => x.Lines)
                 .FirstOrDefault();
             if (candidate.Key == default) break;
-            modes[candidate.Key] = candidate.Mode == DisplayMode.Summary ? DisplayMode.AuthorOnly : DisplayMode.Summary;
+            // 1素材1行・見出し → ほか → 制作者名のみ。URL 付きの表記は URL を外して制作者名のみ
+            modes[candidate.Key] = IsAuthorLevel(candidate.Mode) ? DisplayMode.AuthorOnly : DisplayMode.Summary;
             shortened.Add($"{candidate.Key.Category}/{candidate.Key.Item2}→{ModeLabel(modes[candidate.Key])}");
             text = Render(lines, cast, modes, profile);
         }
         return new CreditText { Profile = profile, Text = text, Length = profile.Count(text), Shortened = shortened, CommonText = commonText };
     }
+
+    /// <summary>制作者ごとに1つにまとめる表記（次の短縮は「制作者名のみ」）</summary>
+    static bool IsAuthorLevel(DisplayMode m) => m is DisplayMode.Summary or DisplayMode.AuthorUrl or DisplayMode.AuthorUrlLines;
 
     static string ModeLabel(DisplayMode m) => m switch
     {
@@ -222,45 +265,43 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             var rows = new List<string>();
             // 見出し+箇条書きのブロックは、後続の行が紛れ込んで見えないよう分類の末尾に置く
             var blocks = new List<string>();
-            // 表記方式「作品IDのみ」の作品IDは分類ごとに1行にまとめる
+            // 表記方式「作品IDのみ」の作品IDは分類ごとに1行にまとめる。作品IDの無い素材は作者名だけ載せる
             var idsOnly = new List<string>();
-            var inCat = lines.Where(l => l.Category == cat).ToList();
+            var idsOnlyAuthors = new List<string>();
 
-            foreach (var g in inCat.Where(l => !l.IsSelf)
-                         .GroupBy(l => l.Author)
-                         .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
+            foreach (var g in Arrange(cat, lines.Where(l => l.Category == cat).ToList(), modes))
             {
-                // 作者不明の素材は、既定が「作品IDのみ」ならそれに従い、それ以外は1素材1行
-                var mode = g.Key is null
-                    ? config.DefaultDisplay == DisplayMode.IdsOnly ? DisplayMode.IdsOnly : DisplayMode.Individual
-                    : modes.GetValueOrDefault((cat, g.Key), DisplayMode.Individual);
-                var items = g.OrderBy(l => l.Title, StringComparer.Ordinal).ToList();
-                switch (mode)
+                var items = g.Items;
+                switch (g.Segment)
                 {
-                    case DisplayMode.AuthorOnly:
-                        rows.Add(f.Bullet + g.Key);
+                    case Segment.Self:
+                        rows.Add(f.Bullet + (config.SelfLabels.GetValueOrDefault(cat) ?? config.DefaultSelfLabel));
                         break;
-                    case DisplayMode.IdsOnly:
+                    case Segment.IdsOnly:
                         idsOnly.AddRange(items.SelectMany(l => l.ContentIds));
-                        // 作品IDの無い素材はクレジットが消えないよう作者名だけ載せる
-                        if (g.Key is not null && items.Any(l => l.ContentIds.Count == 0))
-                            rows.Add(f.Bullet + g.Key);
+                        if (g.Author is not null && items.Any(l => l.ContentIds.Count == 0)) idsOnlyAuthors.Add(f.Bullet + g.Author);
                         break;
-                    case DisplayMode.Summary when items.Count > 1:
-                        var title = Source(g.Key!)?.SummaryTitle ?? SummaryRepresentative(items);
-                        rows.Add(f.Bullet + Fill(f.Summary, title, [], g.Key, at));
-                        break;
-                    case DisplayMode.Grouped:
-                        blocks.Add(Fill(f.GroupHeader, "", [], g.Key, at));
+                    case Segment.Grouped:
+                        blocks.Add(Fill(f.GroupHeader, "", [], g.Author, at));
                         blocks.AddRange(items.Select(l => f.GroupBullet + Fill(f.GroupItem, l.Title, l.ContentIds, null, at)));
+                        break;
+                    case Segment.Normal when g.Mode == DisplayMode.AuthorOnly:
+                        rows.Add(f.Bullet + g.Author);
+                        break;
+                    case Segment.Normal when g.Mode is DisplayMode.AuthorUrl or DisplayMode.AuthorUrlLines:
+                        var url = AuthorUrl(g.Author!, items);
+                        rows.Add(f.Bullet + (url is null ? g.Author : FillUrl(g.Mode == DisplayMode.AuthorUrl ? f.AuthorUrl : f.AuthorUrlLines, g.Author!, url)));
+                        break;
+                    case Segment.Normal when g.Mode == DisplayMode.Summary && items.Count > 1:
+                        var title = Source(g.Author!)?.SummaryTitle ?? SummaryRepresentative(items);
+                        rows.Add(f.Bullet + Fill(f.Summary, title, [], g.Author, at));
                         break;
                     default:
                         rows.AddRange(items.Select(l => f.Bullet + Fill(f.Item, l.Title, l.ContentIds, l.Author, at)));
                         break;
                 }
             }
-            if (inCat.Any(l => l.IsSelf))
-                rows.Add(f.Bullet + (config.SelfLabels.GetValueOrDefault(cat) ?? config.DefaultSelfLabel));
+            rows.AddRange(idsOnlyAuthors);
             if (idsOnly.Count > 0) rows.Add(f.Bullet + string.Join(" ", idsOnly.Distinct()));
             rows.AddRange(blocks);
 
@@ -270,6 +311,68 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
         sb.AppendJoin("\n\n", sections.Select(s => CategoryHeading(s.Category) + "\n" + string.Join("\n", s.Rows)));
         return sb.ToString();
     }
+
+    /// <summary>分類の中の区画。通常の行 → 自作 → 作品IDのみ（1行にまとめる）→ 見出し表記（後の行が紛れ込まないよう末尾）</summary>
+    enum Segment { Normal, Self, IdsOnly, Grouped }
+
+    /// <summary>
+    /// 分類の中の行を制作者ごとのまとまりにして並べる（クレジット文と一覧の「クレジット順」で共通）。
+    /// 手動の順位があればそれに従い、無ければ素材の多い制作者順・作品名順
+    /// </summary>
+    List<(Segment Segment, string? Author, DisplayMode Mode, List<CreditLine> Items)> Arrange(
+        string category, List<CreditLine> inCat, Dictionary<(string, string), DisplayMode> modes)
+    {
+        static List<CreditLine> Sorted(IEnumerable<CreditLine> items) =>
+            items.OrderBy(l => l.Rank).ThenBy(l => l.Title, StringComparer.Ordinal).ToList();
+
+        var groups = inCat.Where(l => !l.IsSelf).GroupBy(l => l.Author)
+            .Select(g =>
+            {
+                // 作者不明の素材は、既定が「作品IDのみ」ならそれに従い、それ以外は1素材1行
+                var mode = g.Key is null
+                    ? config.DefaultDisplay == DisplayMode.IdsOnly ? DisplayMode.IdsOnly : DisplayMode.Individual
+                    : modes.GetValueOrDefault((category, g.Key), DisplayMode.Individual);
+                var segment = mode switch { DisplayMode.IdsOnly => Segment.IdsOnly, DisplayMode.Grouped => Segment.Grouped, _ => Segment.Normal };
+                return (Segment: segment, Author: g.Key, Mode: mode, Items: Sorted(g));
+            })
+            .ToList();
+        var self = inCat.Where(l => l.IsSelf).ToList();
+        if (self.Count > 0) groups.Add((Segment.Self, null, DisplayMode.Individual, Sorted(self)));
+        return groups
+            .OrderBy(g => g.Segment)
+            .ThenBy(g => g.Items.Min(l => l.Rank))
+            .ThenByDescending(g => g.Items.Count)
+            .ThenBy(g => g.Author, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>一覧の「クレジット順」と手動の並べ替えに使う、クレジット文の行の並び（表記方式は設定どおり、短縮前）</summary>
+    public List<CreditOrderItem> CreditOrder(List<CreditLine> lines)
+    {
+        var modes = lines.Where(l => l.Author is not null && !l.IsSelf).Select(l => (l.Category, l.Author!)).Distinct()
+            .ToDictionary(k => k, k => ConfiguredMode(k.Item1, k.Item2));
+        return OrderCategories(lines.Select(l => l.Category))
+            .SelectMany(cat => Arrange(cat, lines.Where(l => l.Category == cat).ToList(), modes)
+                .SelectMany(g => g.Items.Where(l => l.UnitKeys.Count > 0)
+                    .Select(l => new CreditOrderItem(cat, g.Segment == Segment.Self ? "（自作）" : g.Author ?? "", (int)g.Segment, l.UnitKeys))))
+            .ToList();
+    }
+
+    /// <summary>
+    /// 制作者の URL。配布元ルールの URL があればそれ、無ければ素材の URL のサイトのトップ（https://ホスト名）
+    /// </summary>
+    string? AuthorUrl(string author, IEnumerable<CreditLine> items) =>
+        Source(author)?.Url is { Length: > 0 } ruleUrl ? ruleUrl : items.Select(l => SiteUrl(l.Url)).FirstOrDefault(u => u is not null);
+
+    /// <summary>URL のサイトのトップ（"https://www.pakutaso.com/20230101.html" → "https://www.pakutaso.com"）</summary>
+    public static string? SiteUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+            ? u.GetLeftPart(UriPartial.Authority)
+            : null;
+
+    /// <summary>「制作者［URL］」などの書式に値を入れる（設定画面のプレビューでも使う）</summary>
+    public static string FillUrl(string template, string author, string url) =>
+        template.Replace("{author}", author).Replace("{url}", url);
 
     string CategoryHeading(string category) => FillCategory(config.Format.CategoryHeader, category);
 
@@ -283,7 +386,8 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
     /// <summary>書式テンプレートに値を入れる（設定画面のプレビューでも使う）</summary>
     public static string Fill(string template, string title, List<string> ids, string? author, string at)
     {
-        var s = ids.Count > 0 ? template.Replace("{ids}", string.Join("_", ids)) : IdsSlotRegex().Replace(template, "");
+        // 複数の ID はスペース区切り（ニコニコの概要欄でそれぞれがリンクになる）
+        var s = ids.Count > 0 ? template.Replace("{ids}", string.Join(" ", ids)) : IdsSlotRegex().Replace(template, "");
         s = author is not null ? s.Replace("{author}", author) : AuthorSlotRegex().Replace(s, "");
         return s.Replace("{at}", at).Replace("{title}", title);
     }

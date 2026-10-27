@@ -17,7 +17,12 @@ public sealed class PipelineResult
     public required List<CreditLine> Lines { get; init; }
     public required List<CreditText> Texts { get; init; }
     public required string IdList { get; init; }
+    /// <summary>キャスト（キャスト欄の並び順）</summary>
     public required List<CastEntry> Cast { get; init; }
+    /// <summary>クレジット文の行の並び（一覧の「クレジット順」・手動の並べ替え用）</summary>
+    public List<CreditOrderItem> CreditOrder { get; init; } = [];
+    /// <summary>キャストの並び（キャラクタータブの並べ替え用）</summary>
+    public List<CreditOrderItem> CastOrder { get; init; } = [];
     public required PipelineEnvironment Environment { get; init; }
     public string CommonText { get; init; } = "";
     public string? Ymm4SettingsFile => Environment.Ymm4SettingsFile;
@@ -52,8 +57,8 @@ public static class CreditPipeline
     {
         var builder = new CreditBuilder(config, env.Application);
         var lines = builder.BuildLines(materials, scan.ProjectPath);
-        var cast = builder.BuildCast(scan.Cast);
-        var castEntries = builder.ResolveCast(scan.Cast);
+        var castEntries = builder.OrderCast(builder.ResolveCast(scan.Cast), scan.ProjectPath);
+        var cast = CreditBuilder.BuildCast(castEntries);
         var commonText = config.Projects
             .Where(p => scan.ProjectPath.Contains(p.ProjectPattern, StringComparison.OrdinalIgnoreCase))
             .Select(p => p.CommonText).LastOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? "";
@@ -64,6 +69,8 @@ public static class CreditPipeline
             Lines = lines,
             Texts = config.Outputs.Select(o => builder.BuildText(lines, cast, o, commonText)).ToList(),
             Cast = castEntries,
+            CreditOrder = builder.CreditOrder(lines),
+            CastOrder = CreditBuilder.CastOrder(castEntries),
             CommonText = commonText,
             IdList = builder.BuildIdList(materials, scan.ProjectPath, castEntries),
             Environment = env,

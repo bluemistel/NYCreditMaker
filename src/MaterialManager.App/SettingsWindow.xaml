@@ -12,30 +12,6 @@
     <Window.Resources>
         <controls:IndexToVisibilityConverter x:Key="PageVisibility" />
 
-        <!-- 編集できる表 -->
-        <!-- 表の行の右クリックメニュー（表ごとに別のインスタンスにする） -->
-        <ContextMenu x:Key="RowMenu" x:Shared="False">
-            <MenuItem Header="この行を削除" InputGestureText="Delete" Click="OnDeleteRow">
-                <MenuItem.Icon>
-                    <materialDesign:PackIcon Kind="DeleteOutline" />
-                </MenuItem.Icon>
-            </MenuItem>
-        </ContextMenu>
-        <Style x:Key="EditGrid" TargetType="DataGrid" BasedOn="{StaticResource MaterialDesignDataGrid}">
-            <Setter Property="AutoGenerateColumns" Value="False" />
-            <Setter Property="CanUserAddRows" Value="True" />
-            <Setter Property="CanUserDeleteRows" Value="True" />
-            <Setter Property="HeadersVisibility" Value="Column" />
-            <Setter Property="GridLinesVisibility" Value="Horizontal" />
-            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource App.Brush.Divider}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="materialDesign:DataGridAssist.CellPadding" Value="10,6" />
-            <Setter Property="materialDesign:DataGridAssist.ColumnHeaderPadding" Value="10,8" />
-            <Setter Property="MinHeight" Value="160" />
-            <Setter Property="ContextMenu" Value="{StaticResource RowMenu}" />
-            <EventSetter Event="PreviewMouseRightButtonDown" Handler="OnGridRightButtonDown" />
-        </Style>
         <!-- 左のナビゲーション -->
         <Style x:Key="NavItem" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="14,10" />
@@ -185,7 +161,7 @@
                             <StackPanel>
                                 <TextBlock Text="初回設定" FontWeight="SemiBold" />
                                 <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap"
-                                           Text="表記方式 → 分類 → 書式 → 出力先 → フォルダ の順に、例を見ながら決め直します。この画面で変えた内容も引き継ぎます。" />
+                                           Text="表記方式 → 分類 → 書式 → 出力先 → 固定項目 → フォルダ の順に、例を見ながら決め直します。この画面で変えた内容も引き継ぎます。" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
@@ -299,6 +275,9 @@
                             <ComboBox Style="{StaticResource FieldCombo}" ItemsSource="{x:Static vm:SettingsViewModel.SourceDisplayOptions}"
                                       DisplayMemberPath="Label" SelectedValuePath="Key" SelectedValue="{Binding Display}"
                                       materialDesign:HintAssist.Hint="表記方式" />
+                            <TextBox Style="{StaticResource Field}" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                     materialDesign:HintAssist.Hint="クレジットに出す URL"
+                                     materialDesign:HintAssist.HelperText="表記方式「制作者［ URL ］」「制作者＋改行＋URL」で使う。空欄なら素材の URL のサイトのトップ" />
                             <TextBox Style="{StaticResource Field}" Text="{Binding SummaryTitle, UpdateSourceTrigger=PropertyChanged}"
                                      materialDesign:HintAssist.Hint="「ほか」表記の代表名"
                                      materialDesign:HintAssist.HelperText="空欄なら使った素材から自動で選びます（例: 汎用性高めの手の素材）" />
@@ -362,20 +341,7 @@
                 <!-- 4. 固定項目 -->
                 <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=4}">
                     <TextBlock Text="固定項目" Style="{StaticResource PageTitle}" />
-                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
-                               Text="ymmp に現れないが毎回載せるもの（編集ソフト、MMD モデルなど）。ymmp から同じ作品が拾えた場合は重ねて出しません。最下行に入力すると追加、行を右クリックして「この行を削除」で削除（行を選んで Delete キーでも削除できます）。" />
-                    <Border Style="{StaticResource App.Card}" Padding="0,8">
-                        <DataGrid ItemsSource="{Binding Pinned}" Style="{StaticResource EditGrid}">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="対象プロジェクト（空欄はすべて）" Binding="{Binding ProjectPattern}" Width="*" ElementStyle="{StaticResource Cell}" />
-                                <DataGridTextColumn Header="分類" Binding="{Binding Category}" Width="110" ElementStyle="{StaticResource Cell}" />
-                                <DataGridTextColumn Header="作品名" Binding="{Binding Title}" Width="1.5*" ElementStyle="{StaticResource Cell}" />
-                                <DataGridTextColumn Header="作者" Binding="{Binding Author}" Width="*" ElementStyle="{StaticResource Cell}" />
-                                <DataGridTextColumn Header="作品ID" Binding="{Binding IdsText}" Width="120" ElementStyle="{StaticResource MonoCell}" />
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </Border>
-                    <TextBlock Style="{StaticResource App.Text.Caption}" Margin="4,0,0,0" Text="対象プロジェクトは ymmp のパスに含まれる文字列（例: シリーズ名のフォルダ）。編集ソフト（YMM4）の行は自動で入るので不要です。" />
+                    <controls:PinnedEditor />
                 </StackPanel>
 
                 <!-- 5. 除外ルール -->
@@ -403,7 +369,7 @@
                 <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=6}">
                     <TextBlock Text="書式・出力" Style="{StaticResource PageTitle}" />
                     <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,18"
-                               Text="{}{title} 素材名 / {ids} 作品ID / {at} 出力先ごとの記号 / {author} 制作者。ID が無い素材では「_{ids}」や「({ids})」が、制作者が無い素材では「{at}{author}」が消えます。" />
+                               Text="{}{title} 素材名 / {ids} 作品ID / {at} 出力先ごとの記号 / {author} 制作者。ID が無い素材では「({ids})」や「_{ids}」が、制作者が無い素材では「{at}{author}」が消えます。" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -429,6 +395,17 @@
                                          materialDesign:HintAssist.Hint="1素材1行" />
                                 <TextBox Style="{StaticResource Field}" Text="{Binding SummaryFormat, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
                                          materialDesign:HintAssist.Hint="代表素材ほか" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource Field}" Text="{Binding AuthorUrlFormat, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
+                                             materialDesign:HintAssist.Hint="制作者［ URL ］" materialDesign:HintAssist.HelperText="{}{author} 制作者 / {url} 配布元の URL" />
+                                    <TextBox Grid.Column="2" Style="{StaticResource FieldMulti}" MinHeight="0" Text="{Binding AuthorUrlLinesFormat, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="制作者＋改行＋URL" materialDesign:HintAssist.HelperText="改行で2行に分けます" />
+                                </Grid>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />

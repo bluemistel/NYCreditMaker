@@ -62,7 +62,7 @@ public sealed class SettingsViewModelTests
         Assert.Contains("BGM", c.HiddenCategories);
         Assert.DoesNotContain("フォント", c.HiddenCategories);
         Assert.Equal("自作の効果音", c.SelfLabels["効果音"]);
-        Assert.True(c.CategoryOrder.IndexOf("BGM") < c.CategoryOrder.IndexOf("MMD"));
+        Assert.True(c.CategoryOrder.IndexOf("BGM") < c.CategoryOrder.IndexOf("音声"));
     }
 
     [Fact]
@@ -108,12 +108,16 @@ public sealed class SettingsViewModelTests
     {
         var vm = new SettingsViewModel(DefaultConfig());
         vm.Outputs[0].AuthorPrefix = "＠";
-        vm.ItemFormat = "{title}({ids}){at}{author}";
         var preview = vm.Preview;
-        Assert.Contains("・教室の前の方（日中）(nc295951)＠みんちりえ", preview);
-        Assert.Contains("・放送室のマイク＠Sotheiフリー素材", preview);
-        Assert.Contains("・ノアの箱舟ほか＠いらすとや", preview);
-        Assert.Contains("みんちりのfanbox\n・レトロな図書室（日中）", preview);
+        // 既定は ID を括弧で囲む（ニコニコの概要欄で作品IDのリンクになる）。ID が無ければ括弧ごと消える
+        Assert.Contains("・素材名1(nc9999999)＠素材配布元A", preview);
+        Assert.Contains("・素材名2＠素材配布元B", preview);
+        Assert.Contains("・素材名3ほか＠素材配布元C", preview);
+        Assert.Contains("素材配布元E\n・素材名4(nc9999998)\n・素材名5\n", preview);
+
+        vm.ItemFormat = "{title}_{ids}{at}{author}";
+        Assert.Contains("・素材名1_nc9999999＠素材配布元A", vm.Preview);
+        Assert.Contains("・素材名2＠素材配布元B", vm.Preview);
     }
 
     [Fact]
@@ -138,6 +142,33 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void 配布元ルールを編集で作者のルールを選んだ状態で開く()
+    {
+        var raw = DefaultConfig();
+        raw.Sources[1].Aliases = ["いらすとや様"];
+        var vm = new SettingsViewModel(raw);
+
+        vm.SelectSourceFor("イラストac");
+        Assert.Equal(2, vm.PageIndex);
+        Assert.Equal("イラストAC", vm.SelectedSource!.Name);
+
+        vm.SelectSourceFor("いらすとや様");
+        Assert.Equal("いらすとや", vm.SelectedSource!.Name);
+
+        // ルールが無い作者は「未登録」として足して選ぶ（変えなければ保存しない）
+        vm.SelectSourceFor("素材配布元A");
+        Assert.True(vm.SelectedSource!.IsDetected);
+        Assert.Equal("素材配布元A", vm.SelectedSource.Name);
+        Assert.DoesNotContain(vm.ToConfig().Sources, s => s.Name == "素材配布元A");
+
+        // 作者が分からなければページを開くだけ
+        var other = new SettingsViewModel(DefaultConfig());
+        other.SelectSourceFor(null);
+        Assert.Equal(2, other.PageIndex);
+        Assert.Equal("効果音ラボ", other.SelectedSource!.Name);
+    }
+
+    [Fact]
     public void 別名で登録済みの作者と自分の名義は並べない()
     {
         var raw = DefaultConfig();
@@ -146,21 +177,6 @@ public sealed class SettingsViewModelTests
         var vm = new SettingsViewModel(raw, projectAuthors: ["効果音ラボ様", "自分"]);
 
         Assert.DoesNotContain(vm.Sources, s => s.IsDetected);
-    }
-
-    [Fact]
-    public void 右クリックメニューからどの表の行も削除できる()
-    {
-        var raw = DefaultConfig();
-        raw.Works["nc1234567"] = new WorkInfo { Title = "作品" };
-        raw.Pinned.Add(new PinnedItem { Category = "MMD", Title = "モデル" });
-        var vm = new SettingsViewModel(raw);
-
-        Assert.True(vm.RemoveRow(vm.Works.Single()));
-        Assert.True(vm.RemoveRow(vm.Pinned.Single()));
-        Assert.False(vm.RemoveRow("関係ないもの"));
-        Assert.Empty(vm.ToConfig().Works);
-        Assert.Empty(vm.ToConfig().Pinned);
     }
 
     [Fact]

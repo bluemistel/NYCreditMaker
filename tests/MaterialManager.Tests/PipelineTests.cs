@@ -86,6 +86,22 @@ public sealed class PipelineTests : IDisposable
         r.Materials.Single(m => Path.GetFileName(m.Source.Key).Contains(fileNamePart));
 
     [Fact]
+    public void Eagleの無い素材に手で入れたURLで配布元ルールのドメインと照合する()
+    {
+        var config = Config();
+        var file = Path.Combine(dir, "98765.png");
+        config.Overrides[file] = new MaterialOverride { Url = "https://www.example.com/photo/nc9999999.html" };
+        config.Sources.Add(new SourceRule { Name = "素材配布元A", Domains = ["example.com"] });
+
+        var m = Find(CreditPipeline.Run(config, ymmp), "98765");
+
+        Assert.Equal("素材配布元A", m.Author);
+        Assert.Equal("https://www.example.com/photo/nc9999999.html", m.Url);
+        Assert.Contains("URL:上書き", m.Evidence);
+        Assert.Contains("nc9999999", m.ContentIds);
+    }
+
+    [Fact]
     public void プロジェクトごとに選んだシーンの素材は使用扱いになりメインからの使用と区別できる()
     {
         var config = Config();
@@ -137,7 +153,7 @@ public sealed class PipelineTests : IDisposable
         var text = CreditPipeline.Run(Config(), ymmp).Texts[0].Text;
 
         Assert.Contains("・教室＠みんちりえ", text);
-        Assert.Contains("・使う素材_nc123456＠作者A", text);
+        Assert.Contains("・使う素材(nc123456)＠作者A", text);
         Assert.DoesNotContain("98765", text);
         Assert.DoesNotContain("@", text, StringComparison.Ordinal);
     }
@@ -149,9 +165,9 @@ public sealed class PipelineTests : IDisposable
         config.Sources.Add(new SourceRule { Name = "作者A", Display = DisplayMode.Grouped });
         var text = CreditPipeline.Run(config, ymmp).Texts[0].Text;
 
-        Assert.Contains("作者A\n・使う素材_nc123456", text);
+        Assert.Contains("作者A\n・使う素材(nc123456)", text);
         var image = text[text.IndexOf("画像\n", StringComparison.Ordinal)..];
-        Assert.EndsWith("作者A\n・使う素材_nc123456", image.Split("\n\n")[0]);
+        Assert.EndsWith("作者A\n・使う素材(nc123456)", image.Split("\n\n")[0]);
     }
 
     [Fact]
@@ -162,7 +178,7 @@ public sealed class PipelineTests : IDisposable
         config.Outputs = [new OutputProfile { Name = "短い", File = "x.txt", MaxLength = 10 }];
         var t = CreditPipeline.Run(config, ymmp).Texts[0];
 
-        Assert.Contains("・使う素材_nc123456@作者A", t.Text);
+        Assert.Contains("・使う素材(nc123456)@作者A", t.Text);
         Assert.DoesNotContain(t.Shortened, s => s.Contains("作者A"));
     }
 

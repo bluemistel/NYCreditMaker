@@ -23,11 +23,13 @@ public sealed class SettingsViewModel : ObservableObject
 
     public static IReadOnlyList<DisplayOption> DisplayOptions { get; } =
     [
-        new("individual", "1素材1行（素材名_ID@制作者）", DisplayMode.Individual),
+        new("individual", "1素材1行（素材名(ID)@制作者）", DisplayMode.Individual),
         new("summary", "代表素材ほか@制作者", DisplayMode.Summary),
         new("grouped", "制作者を見出しに、素材を箇条書き", DisplayMode.Grouped),
         new("authorOnly", "制作者名のみ", DisplayMode.AuthorOnly),
         new("idsOnly", "作品IDのみ（スペース区切り）", DisplayMode.IdsOnly),
+        new("authorUrl", "制作者［ URL ］", DisplayMode.AuthorUrl),
+        new("authorUrlLines", "制作者＋改行＋URL", DisplayMode.AuthorUrlLines),
     ];
 
     /// <summary>配布元ルール用（既定に従う、を含む）</summary>
@@ -105,6 +107,7 @@ public sealed class SettingsViewModel : ObservableObject
         var f = raw.Format;
         (header, categoryHeader, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem) =
             (f.Header, f.CategoryHeader, f.Bullet, f.Item, f.Summary, f.GroupHeader, f.GroupBullet, f.GroupItem);
+        (authorUrlFormat, authorUrlLinesFormat) = (f.AuthorUrl, f.AuthorUrlLines);
         foreach (var o in raw.Outputs)
             Outputs.Add(new OutputSetting { Name = o.Name, File = o.File, MaxLength = o.MaxLength, TotalMaxLength = o.TotalMaxLength, AuthorPrefix = o.AuthorPrefix, CountAsHtml = o.EffectiveCountAsHtml });
 
@@ -154,6 +157,20 @@ public sealed class SettingsViewModel : ObservableObject
         AddOutputCommand = new RelayCommand(() => Outputs.Add(new OutputSetting { Name = "新しい出力先", File = $"credit_{Outputs.Count + 1}.txt" }));
         RemoveOutputCommand = new RelayCommand(p => { if (p is OutputSetting o) Outputs.Remove(o); });
         GoToPageCommand = new RelayCommand(p => { if (int.TryParse(p?.ToString(), out var i)) PageIndex = i; });
+    }
+
+    /// <summary>
+    /// 配布元ルールのページを開き、author のルール（名前か別名が一致するもの）を選ぶ。
+    /// ルールが無ければ「未登録」として一覧の末尾に足して選ぶ（変えなければ保存しない）。author が null ならページを開くだけ
+    /// </summary>
+    public void SelectSourceFor(string? author)
+    {
+        PageIndex = 2;
+        if (string.IsNullOrWhiteSpace(author)) return;
+        var source = Sources.FirstOrDefault(s => s.Name.Trim().Equals(author, StringComparison.OrdinalIgnoreCase))
+                     ?? Sources.FirstOrDefault(s => Names(s.AliasesText).Contains(author, StringComparer.OrdinalIgnoreCase));
+        if (source is null) Sources.Add(source = SourceSetting.Detected(author));
+        SelectedSource = source;
     }
 
     /// <summary>ほかのページへのリンク（パラメーターはページ番号）</summary>
@@ -210,18 +227,12 @@ public sealed class SettingsViewModel : ObservableObject
     public ObservableCollection<PinnedSetting> Pinned { get; } = [];
     public ObservableCollection<ExcludeRuleSetting> ExcludeRules { get; } = [];
 
-    /// <summary>表の行を削除する（右クリックメニュー「この行を削除」）。どの表の行でもよい</summary>
-    public bool RemoveRow(object? item) => item switch
-    {
-        WorkSetting w => Works.Remove(w),
-        PinnedSetting p => Pinned.Remove(p),
-        ExcludeRuleSetting r => ExcludeRules.Remove(r),
-        OutputSetting o => Outputs.Remove(o),
-        _ => false,
-    };
-
     // ===== 書式・出力
-    string header, categoryHeader, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem;
+    string header, categoryHeader, bullet, itemFormat, summaryFormat, groupHeader, groupBullet, groupItem, authorUrlFormat, authorUrlLinesFormat;
+    /// <summary>表記方式「制作者［URL］」の書式（{author} {url}）</summary>
+    public string AuthorUrlFormat { get => authorUrlFormat; set { if (Set(ref authorUrlFormat, value)) OnPropertyChanged(nameof(Preview)); } }
+    /// <summary>表記方式「制作者＋URL」の書式（改行で2行に分ける）</summary>
+    public string AuthorUrlLinesFormat { get => authorUrlLinesFormat; set { if (Set(ref authorUrlLinesFormat, value)) OnPropertyChanged(nameof(Preview)); } }
     public string Header { get => header; set { if (Set(ref header, value)) OnPropertyChanged(nameof(Preview)); } }
     /// <summary>分類の見出し（{category} が分類名。例: ■{category}）</summary>
     public string CategoryHeader { get => categoryHeader; set { if (Set(ref categoryHeader, value)) OnPropertyChanged(nameof(Preview)); } }
@@ -244,16 +255,19 @@ public sealed class SettingsViewModel : ObservableObject
             var lines = new List<string>();
             if (Header.Length > 0) lines.AddRange([Header, ""]);
             lines.Add(CreditBuilder.FillCategory(CategoryHeader, "画像"));
-            lines.Add(Bullet + CreditBuilder.Fill(ItemFormat, "教室の前の方（日中）", ["nc295951"], "みんちりえ", at));
-            lines.Add(Bullet + CreditBuilder.Fill(ItemFormat, "放送室のマイク", [], "Sotheiフリー素材", at));
-            lines.Add(Bullet + CreditBuilder.Fill(SummaryFormat, "ノアの箱舟", [], "いらすとや", at));
-            lines.Add(Bullet + "OKUMONO（制作者名のみ）");
-            lines.Add(CreditBuilder.Fill(GroupHeader, "", [], "みんちりのfanbox", at));
-            lines.Add(GroupBullet + CreditBuilder.Fill(GroupItem, "レトロな図書室（日中）", [], null, at));
-            lines.Add(GroupBullet + CreditBuilder.Fill(GroupItem, "教室の床（日中）", [], null, at));
+            // 実在の素材名・配布元は使わない
+            lines.Add(Bullet + CreditBuilder.Fill(ItemFormat, "素材名1", ["nc9999999"], "素材配布元A", at));
+            lines.Add(Bullet + CreditBuilder.Fill(ItemFormat, "素材名2", [], "素材配布元B", at));
+            lines.Add(Bullet + CreditBuilder.Fill(SummaryFormat, "素材名3", [], "素材配布元C", at));
+            lines.Add(Bullet + "素材配布元D（制作者名のみ）");
+            lines.Add(Bullet + CreditBuilder.FillUrl(AuthorUrlFormat, "素材配布元F", "https://example.com"));
+            lines.Add(Bullet + CreditBuilder.FillUrl(AuthorUrlLinesFormat, "素材配布元G", "https://example.net").Replace("\r\n", "\n"));
+            lines.Add(CreditBuilder.Fill(GroupHeader, "", [], "素材配布元E", at));
+            lines.Add(GroupBullet + CreditBuilder.Fill(GroupItem, "素材名4", ["nc9999998"], null, at));
+            lines.Add(GroupBullet + CreditBuilder.Fill(GroupItem, "素材名5", [], null, at));
             lines.Add("");
             lines.Add(CreditBuilder.FillCategory(CategoryHeader, "動画"));
-            lines.Add(Bullet + "nc481935 nc431122（作品IDのみ）");
+            lines.Add(Bullet + "nc9999997 nc9999996（作品IDのみ）");
             return string.Join("\n", lines);
         }
     }
@@ -403,6 +417,8 @@ public sealed class SettingsViewModel : ObservableObject
             GroupHeader = GroupHeader,
             GroupBullet = GroupBullet,
             GroupItem = GroupItem,
+            AuthorUrl = AuthorUrlFormat,
+            AuthorUrlLines = AuthorUrlLinesFormat.Replace("\r\n", "\n"),
         };
         c.Outputs = Outputs.Select(o => new OutputProfile
         {
@@ -467,7 +483,7 @@ public sealed class CategorySetting(string name, bool showInCredit, string selfL
 public sealed class SourceSetting : ObservableObject
 {
     string name = "", aliasesText = "", domainsText = "", namePatternsText = "", titleStripText = "", display = "default",
-        displayByCategoryText = "", summaryTitle = "", category = "", defaultContentId = "";
+        displayByCategoryText = "", summaryTitle = "", category = "", defaultContentId = "", url = "";
     bool allowShorten = true;
 
     public string Name { get => name; set { if (Set(ref name, value)) OnPropertyChanged(nameof(Summary)); } }
@@ -480,6 +496,8 @@ public sealed class SourceSetting : ObservableObject
     public string SummaryTitle { get => summaryTitle; set => Set(ref summaryTitle, value); }
     public string Category { get => category; set => Set(ref category, value); }
     public string DefaultContentId { get => defaultContentId; set => Set(ref defaultContentId, value); }
+    /// <summary>クレジットに出す配布元の URL（表記方式「制作者［URL］」「制作者＋URL」）</summary>
+    public string Url { get => url; set => Set(ref url, value); }
     public bool AllowShorten { get => allowShorten; set { if (Set(ref allowShorten, value)) OnPropertyChanged(nameof(Summary)); } }
 
     /// <summary>
@@ -531,6 +549,7 @@ public sealed class SourceSetting : ObservableObject
         Category = r.Category ?? "",
         DefaultContentId = r.DefaultContentId ?? "",
         AllowShorten = r.AllowShorten,
+        Url = r.Url ?? "",
     };
 
     public SourceRule ToRule() => new()
@@ -548,6 +567,7 @@ public sealed class SourceSetting : ObservableObject
         Category = string.IsNullOrWhiteSpace(Category) ? null : Category.Trim(),
         DefaultContentId = string.IsNullOrWhiteSpace(DefaultContentId) ? null : DefaultContentId.Trim(),
         AllowShorten = AllowShorten,
+        Url = string.IsNullOrWhiteSpace(Url) ? null : Url.Trim(),
     };
 }
 

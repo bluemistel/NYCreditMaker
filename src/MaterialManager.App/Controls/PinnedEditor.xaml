@@ -1,0 +1,27 @@
+<UserControl x:Class="MaterialManager.App.Controls.PinnedEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:MaterialManager.App.Controls">
+    <!-- 固定項目の表（設定画面と初回設定で共通）。DataContext は SettingsViewModel -->
+    <StackPanel>
+        <TextBlock Style="{StaticResource App.Text.Caption}" Margin="0,0,0,8" TextWrapping="Wrap"
+                   Text="ymmp から検出されないが毎回載せるもの（動画制作支援ツールなど）。ymmp から同じ作品が拾えた場合は重複して出力しません。最下行に入力すると追加、行を右クリックして「この行を削除」で削除（行を選んで Delete キーでも削除できます）。" />
+        <controls:LinkButton Icon="Magnify" IsExternal="True" HorizontalAlignment="Left" Margin="-8,0,0,12"
+                             Content="ニコニ・コモンズの動画制作支援ツールを確認"
+                             Guide="ブラウザで開きます。作品名・作者・作品ID（nc から始まる番号）を見ながら入力できます"
+                             Url="{x:Static controls:ExternalLinks.CommonsTools}" />
+        <Border Style="{StaticResource App.Card}" Padding="0,8">
+            <DataGrid ItemsSource="{Binding Pinned}" Style="{StaticResource EditGrid}">
+                <DataGrid.Columns>
+                    <controls:HintTextColumn Header="対象プロジェクト（空欄はすべて）" Binding="{Binding ProjectPattern}" Width="*" ElementStyle="{StaticResource Cell}" Hint="空欄" />
+                    <controls:HintTextColumn Header="分類" Binding="{Binding Category}" Width="110" ElementStyle="{StaticResource Cell}" Hint="テンプレート" />
+                    <controls:HintTextColumn Header="作品名" Binding="{Binding Title}" Width="1.5*" ElementStyle="{StaticResource Cell}" Hint="あおもや式YMM4テンプレート集" />
+                    <controls:HintTextColumn Header="作者" Binding="{Binding Author}" Width="*" ElementStyle="{StaticResource Cell}" Hint="あおもや" />
+                    <controls:HintTextColumn Header="作品ID" Binding="{Binding IdsText}" Width="120" ElementStyle="{StaticResource MonoCell}" Hint="nc394549" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+        <TextBlock Style="{StaticResource App.Text.Caption}" Margin="4,0,0,0" TextWrapping="Wrap"
+                   Text="対象プロジェクトは ymmp のパスに含まれる文字列（例: シリーズ名のフォルダ）。編集ソフト（YMM4）の行は自動で入るので不要です。" />
+    </StackPanel>
+</UserControl>

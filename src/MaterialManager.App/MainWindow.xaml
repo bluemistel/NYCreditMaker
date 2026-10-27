@@ -176,7 +176,40 @@
                                 <TextBlock Text="{Binding DataContext.MaterialsTabLabel, RelativeSource={RelativeSource AncestorType=Window}}" />
                             </StackPanel>
                         </TabItem.Header>
-                    <DataGrid ItemsSource="{Binding RowsView}" SelectedItem="{Binding Selected}"
+                    <DockPanel>
+                    <!-- 並び: 既定はクレジット文と同じ順。列見出しで並べ替えたら「並びをリセット」で戻す -->
+                    <DockPanel DockPanel.Dock="Top" Margin="16,8,12,4">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource MaterialDesignFlatButton}" Click="OnResetListSort" Height="30" Padding="10,0"
+                                    IsEnabled="{Binding IsCreditOrder, Converter={StaticResource InvertBool}}"
+                                    ToolTip="列見出しでの並べ替えをやめて、クレジット文と同じ順に戻します">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="SortVariant" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="並びをリセット" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource MaterialDesignFlatButton}" Command="{Binding ResetOrderCommand}" Height="30" Padding="10,0"
+                                    ToolTip="↑↓ で並べ替えた順を消して、自動の並び（素材の多い制作者順・作品名順）に戻します（このプロジェクトだけ）">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="Restore" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="自動の並びに戻す" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource App.Text.Caption}">
+                                    <Setter Property="Text" Value="クレジット順（行にマウスを乗せると ↑↓ で並べ替え。このプロジェクトだけに保存）" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCreditOrder}" Value="False">
+                                            <Setter Property="Text" Value="列見出しで並べ替え中（↑↓ はクレジット順のときだけ使えます）" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                    <DataGrid x:Name="MaterialGrid" ItemsSource="{Binding RowsView}" SelectedItem="{Binding Selected}" Sorting="OnMaterialSorting"
                               AutoGenerateColumns="False" IsReadOnly="False" CanUserAddRows="False" CanUserDeleteRows="False"
                               SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" RowHeight="36"
                               GridLinesVisibility="None" BorderThickness="0" Background="Transparent"
@@ -216,8 +249,42 @@
                             <DataGridTextColumn Header="作品ID" Binding="{Binding Ids, Mode=OneWay}" Width="110" IsReadOnly="True" ElementStyle="{StaticResource App.GridText.Mono}" />
                             <DataGridTextColumn Header="使用" Binding="{Binding UseCount, Mode=OneWay}" Width="56" IsReadOnly="True" ElementStyle="{StaticResource App.GridText.Number}" />
                             <DataGridTextColumn Header="指定・除外理由" Binding="{Binding Note, Mode=OneWay}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource App.GridText.Secondary}" />
+                            <!-- 並べ替え（行にマウスを乗せる・選ぶと出る） -->
+                            <DataGridTemplateColumn Width="72" IsReadOnly="True" CanUserSort="False">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel x:Name="buttons" Orientation="Horizontal" Visibility="Hidden" HorizontalAlignment="Right">
+                                            <Button Style="{StaticResource RowIconButton}" ToolTip="上へ（クレジット文でも上に）" IsEnabled="{Binding CanMoveUp}"
+                                                    Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                <materialDesign:PackIcon Kind="ArrowUp" />
+                                            </Button>
+                                            <Button Style="{StaticResource RowIconButton}" ToolTip="下へ（クレジット文でも下に）" IsEnabled="{Binding CanMoveDown}"
+                                                    Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                <materialDesign:PackIcon Kind="ArrowDown" />
+                                            </Button>
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True" />
+                                                    <Condition Binding="{Binding DataContext.IsCreditOrder, RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="buttons" Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True" />
+                                                    <Condition Binding="{Binding DataContext.IsCreditOrder, RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="buttons" Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
+                    </DockPanel>
                     </TabItem>
 
                     <!-- キャラクター（合成音声ソフト・記載名はキャラクター名で全プロジェクト共通） -->
@@ -238,12 +305,26 @@
                             </StackPanel>
                         </TabItem.Header>
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,12,16,8">
-                                <materialDesign:PackIcon Kind="InformationOutline" Foreground="{StaticResource App.Brush.TextHint}" VerticalAlignment="Top" Margin="0,1,8,0" />
-                                <TextBlock Style="{StaticResource App.Text.Caption}" MaxWidth="760"
-                                           Text="カスタムボイスは音声ファイルなので、YMM4 の設定からは生成元の合成音声ソフトが分かりません。キャスト欄に出す合成音声ソフトと記載名を入力してください。規約で表記が決められている場合（例: VOICEVOX:冥鳴ひまり）は「規約の表記」に入れると、その文をそのまま1行で載せます。キャラクター自体の作品ID（二次創作ガイドラインなど）はクレジット文には出さず、親作品IDにだけ入ります（どれもキャラクター名で全プロジェクト共通に保存されます）。" />
+                            <StackPanel DockPanel.Dock="Top" Margin="16,12,16,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="InformationOutline" Foreground="{StaticResource App.Brush.TextHint}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                    <TextBlock Style="{StaticResource App.Text.Caption}" MaxWidth="760" TextWrapping="Wrap"
+                                               Text="キャスト欄に出す合成音声ソフトと記載名を入力してください。「VOICEVOX:冥鳴ひまり」のように規約で表記が決められている場合は「規約の表記」に入れてください。キャラクター自体の作品ID（二次創作ガイドラインなど）は親作品IDにだけ入ります。" />
+                                </StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignFlatButton}" Command="{Binding ResetCastOrderCommand}" Height="30" Padding="10,0"
+                                            ToolTip="↑↓ で並べ替えた順を消して、ymmp の登場順に戻します（このプロジェクトだけ）">
+                                        <StackPanel Orientation="Horizontal">
+                                            <materialDesign:PackIcon Kind="Restore" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBlock Text="自動の並びに戻す" />
+                                        </StackPanel>
+                                    </Button>
+                                    <controls:LinkButton Icon="Magnify" IsExternal="True" HorizontalAlignment="Left" Margin="16,2,0,0"
+                                                         Content="ニコニ・コモンズの二次創作ガイドラインを確認する"
+                                                         Url="{x:Static controls:ExternalLinks.CommonsGuidelines}" />
+                                </DockPanel>
                             </StackPanel>
-                            <DataGrid ItemsSource="{Binding CastRows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                            <DataGrid ItemsSource="{Binding CastRows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserSortColumns="False"
                                       GridLinesVisibility="None" BorderThickness="0" Background="Transparent" CanUserResizeRows="False"
                                       SelectionMode="Single" RowHeight="46" materialDesign:DataGridAssist.CellPadding="10,0" materialDesign:DataGridAssist.ColumnHeaderPadding="10,8">
                                 <DataGrid.Columns>
@@ -327,6 +408,37 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="セリフ" Binding="{Binding UseCount}" Width="60" ElementStyle="{StaticResource App.GridText.Number}" />
+                                    <!-- 並べ替え（行にマウスを乗せる・選ぶと出る） -->
+                                    <DataGridTemplateColumn Width="72" IsReadOnly="True" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel x:Name="buttons" Orientation="Horizontal" Visibility="Hidden" HorizontalAlignment="Right">
+                                                    <Button Style="{StaticResource RowIconButton}" ToolTip="上へ（クレジット文でも上に）" IsEnabled="{Binding CanMoveUp}"
+                                                            Command="{Binding DataContext.MoveCastUpCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                        <materialDesign:PackIcon Kind="ArrowUp" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource RowIconButton}" ToolTip="下へ（クレジット文でも下に）" IsEnabled="{Binding CanMoveDown}"
+                                                            Command="{Binding DataContext.MoveCastDownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                        <materialDesign:PackIcon Kind="ArrowDown" />
+                                                    </Button>
+                                                </StackPanel>
+                                                <DataTemplate.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter TargetName="buttons" Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter TargetName="buttons" Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -443,6 +555,9 @@
                                     <TextBlock Grid.Row="7" Text="Eagle タグ" Style="{StaticResource App.Text.Label}" />
                                     <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding EagleTags, Mode=OneWay}" Style="{StaticResource App.Text.Value}" />
                                 </Grid>
+                                <!-- 作者が分かればその作者の配布元ルールを選んだ状態で設定を開く -->
+                                <controls:LinkButton Icon="Earth" Content="配布元ルールを編集" HorizontalAlignment="Left" Margin="-8,10,0,0" Click="OnEditSourceRule"
+                                                     Guide="{Binding Author, StringFormat='「{0}」のルールを選んで設定を開きます', TargetNullValue='作者が分からないため、配布元ルールの一覧を開きます'}" />
                             </StackPanel>
                         </Border>
 
@@ -478,6 +593,14 @@
                                 <TextBox Style="{StaticResource MaterialDesignOutlinedTextBox}" Text="{Binding EditIds, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,20"
                                          FontFamily="{StaticResource App.Font.Mono}"
                                          materialDesign:HintAssist.Hint="作品ID（スペース区切り）" materialDesign:HintAssist.HelperText="{Binding Selected.IdsDisplay, StringFormat='現在: {0}'}" />
+                                <TextBox Style="{StaticResource MaterialDesignOutlinedTextBox}" Text="{Binding EditUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"
+                                         FontFamily="{StaticResource App.Font.Mono}" TextWrapping="Wrap"
+                                         materialDesign:HintAssist.Hint="ダウンロード元の URL" />
+                                <TextBlock Text="{Binding EditUrlHelp}" Style="{StaticResource App.Text.Caption}" FontSize="11" TextWrapping="Wrap" Margin="4,0,0,10" />
+                                <CheckBox IsChecked="{Binding EditReflectUrl}" Margin="0,0,0,8"
+                                          ToolTip="同じサイトのほかの素材も、作者が自動で決まります。BOOTH・pixivFANBOX など多くの作者が使うサイトはドメインを追加しません">
+                                    <TextBlock TextWrapping="Wrap" Text="URL を配布元ルールにも反映する（ダウンロード元のドメインと、クレジットに出す URL）" />
+                                </CheckBox>
                                 <CheckBox IsChecked="{Binding EditExclude}" Content="すべてのプロジェクトで除外する（自作素材など）" Margin="0,0,0,12" />
                                 <TextBlock Text="{Binding ConfigOverrideNote}" Style="{StaticResource App.Text.Caption}" Foreground="{StaticResource App.Brush.Status.Unrecorded}" Margin="0,0,0,8" />
                                 <StackPanel Orientation="Horizontal">
