@@ -48,6 +48,8 @@ public sealed class MainViewModel : ObservableObject
         SaveEditCommand = new RelayCommand(SaveEdit, () => Selected is not null && !IsBusy);
         ClearEditCommand = new RelayCommand(ClearEdit, () => Selected?.HasEdit == true && !IsBusy);
         ShowAllCategoriesCommand = new RelayCommand(() => SetAllCategories(true));
+        AddTimestampCommand = new RelayCommand(AddTimestamp);
+        RemoveTimestampCommand = new RelayCommand(p => { if (p is TimestampRow r && TimestampRows.Remove(r)) OnTimestampsChanged(); });
         MoveUpCommand = new RelayCommand(p => { if (p is MaterialRow r) MoveRow(r, -1); });
         MoveDownCommand = new RelayCommand(p => { if (p is MaterialRow r) MoveRow(r, 1); });
         ResetOrderCommand = new RelayCommand(ResetOrder, () => HasManualOrder && !IsBusy);
@@ -284,11 +286,80 @@ public sealed class MainViewModel : ObservableObject
     {
         if (ProjectPath is null || last is null) return;
         store.SetCommonText(ProjectPath, CommonText);
+        store.SetTimestamps(ProjectPath, TimestampsEnabled, TimestampRows.Select(r => r.ToEntry()));
         if (!TrySaveEdits()) return;
         config = store.Load();
         var result = CreditPipeline.Build(config, last.Scan, last.Materials, last.Environment);
         last = result;
         ApplyCredit(result);
+    }
+
+    /// <summary>クレジット文の前に付ける部分の内訳（共通記入欄・タイムスタンプ）</summary>
+    static string PrefixDetail(CreditText t) => string.Join(" ＋ ", new[]
+    {
+        t.CommonText.Length > 0 ? $"共通記入欄 {t.CommonLength:N0}" : null,
+        t.TimestampText.Length > 0 ? $"タイムスタンプ {t.TimestampLength:N0}" : null,
+    }.Where(x => x is not null));
+
+    // ---- タイムスタンプ（共通記入欄の下。有効にすると出力先ごとの書き方で共通記入欄の後に入れる）
+    public ObservableCollection<TimestampRow> TimestampRows { get; } = [];
+    public ICommand AddTimestampCommand { get; }
+    public ICommand RemoveTimestampCommand { get; }
+
+    bool timestampsEnabled;
+    /// <summary>概要欄に入れる（ニコニコは「#mm:ss」、YouTube は「mm:ss」）</summary>
+    public bool TimestampsEnabled
+    {
+        get => timestampsEnabled;
+        set { if (Set(ref timestampsEnabled, value)) OnTimestampsChanged(); }
+    }
+
+    /// <summary>入力の確認（読めない時刻、YouTube のチャプターの条件）。有効なときだけ出す</summary>
+    public string TimestampProblems => TimestampsEnabled ? string.Join("\n", Timestamps.Check(TimestampRows.Select(r => r.ToEntry()).ToList())) : "";
+    public bool HasTimestampProblems => TimestampProblems.Length > 0;
+    public string TimestampSummary => TimestampsEnabled ? $"{TimestampRows.Count(r => r.IsValid)} 件を概要欄に入れる" : "使わない";
+
+    void LoadTimestamps(PipelineResult result)
+    {
+        foreach (var r in TimestampRows) r.PropertyChanged -= OnTimestampRowChanged;
+        TimestampRows.Clear();
+        foreach (var e in result.Timestamps) AddRow(e.Time, e.Label);
+        timestampsEnabled = result.TimestampsEnabled;
+        OnPropertyChanged(nameof(TimestampsEnabled));
+        RaiseTimestampState();
+    }
+
+    void AddRow(string time, string label)
+    {
+        var row = new TimestampRow { Time = time, Label = label };
+        row.PropertyChanged += OnTimestampRowChanged;
+        TimestampRows.Add(row);
+    }
+
+    /// <summary>最後の行の1分後を足す</summary>
+    void AddTimestamp()
+    {
+        var lastTime = TimestampRows.Select(r => Timestamps.Parse(r.Time)).LastOrDefault(t => t is not null) ?? TimeSpan.Zero;
+        var next = lastTime + TimeSpan.FromMinutes(1);
+        AddRow($"{(int)next.TotalHours}:{next.Minutes:00}:{next.Seconds:00}", $"チャプター{TimestampRows.Count + 1}");
+        OnTimestampsChanged();
+    }
+
+    void OnTimestampRowChanged(object? sender, PropertyChangedEventArgs e) => OnTimestampsChanged();
+
+    /// <summary>入力が変わったら、共通記入欄と同じく入力が止まってから保存・再計算する</summary>
+    void OnTimestampsChanged()
+    {
+        RaiseTimestampState();
+        commonTextTimer.Stop();
+        commonTextTimer.Start();
+    }
+
+    void RaiseTimestampState()
+    {
+        OnPropertyChanged(nameof(TimestampProblems));
+        OnPropertyChanged(nameof(HasTimestampProblems));
+        OnPropertyChanged(nameof(TimestampSummary));
     }
 
     // ---- 読み込み
@@ -338,6 +409,7 @@ public sealed class MainViewModel : ObservableObject
                 commonText = result.CommonText;
                 OnPropertyChanged(nameof(CommonText));
                 OnPropertyChanged(nameof(CommonTextSummary));
+                LoadTimestamps(result);
             }
             else
             {
@@ -600,16 +672,17 @@ public sealed class MainViewModel : ObservableObject
         {
             var max = t.Profile.MaxLength;
             var total = t.Profile.TotalMaxLength;
-            var hasCommon = t.CommonText.Length > 0;
+            var hasCommon = t.Prefix.Length > 0;
             var credit = $"クレジット {t.Length:N0}{(max is { } m ? " / " + m.ToString("N0") : "")}";
             CreditTabs.Add(new CreditTab
             {
+                IsCredit = true,
                 Name = t.Profile.Name,
                 Text = t.Text,
                 CopyText = t.Combined,
                 HasCommon = hasCommon,
                 Summary = $"{t.TotalLength:N0}{(total is { } tm ? " / " + tm.ToString("N0") : "")} 文字",
-                Detail = (hasCommon ? $"共通記入欄 {t.CommonLength:N0} ＋ 区切り {t.SeparatorLength} ＋ {credit}" : credit)
+                Detail = (hasCommon ? PrefixDetail(t) + $" ＋ 区切り {t.SeparatorLength} ＋ {credit}" : credit)
                          + (t.Shortened.Count > 0 ? "　自動短縮: " + string.Join("、", t.Shortened) : ""),
                 MeterLength = total is null ? t.Length : t.TotalLength,
                 MeterMax = total ?? max,

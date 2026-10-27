@@ -220,6 +220,18 @@ public sealed class CastRow : ObservableObject
     static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
 
+/// <summary>タイムスタンプ入力の1行（時刻と見出し）</summary>
+public sealed class TimestampRow : ObservableObject
+{
+    string time = "", label = "";
+    public string Time { get => time; set { if (Set(ref time, value)) OnPropertyChanged(nameof(IsValid)); } }
+    public string Label { get => label; set => Set(ref label, value); }
+    /// <summary>時刻として読める（読めない行は概要欄に入れない）</summary>
+    public bool IsValid => Timestamps.Parse(Time) is not null;
+
+    public TimestampEntry ToEntry() => new() { Time = Time, Label = Label };
+}
+
 public sealed class CreditTab
 {
     public required string Name { get; init; }
@@ -244,6 +256,8 @@ public sealed class CreditTab
     public bool IsMono { get; init; }
     /// <summary>共通記入欄と結合してコピーするタブか</summary>
     public bool HasCommon { get; init; }
+    /// <summary>出力先のクレジット文のタブ（親作品ID のタブは false）。プレビュー・全文コピーの対象</summary>
+    public bool IsCredit { get; init; }
 }
 
 public enum LinkKind

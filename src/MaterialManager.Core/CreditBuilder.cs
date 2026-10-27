@@ -30,13 +30,21 @@ public sealed class CreditText
     public required string Text { get; init; }
     public required int Length { get; init; }
     public string CommonText { get; init; } = "";
-    /// <summary>共通記入欄＋クレジット文（コピー・ファイル出力に使う）</summary>
-    public string Combined => CommonText.Length > 0 ? CommonText + Separator + Text : Text;
+    /// <summary>出力先の書き方にしたタイムスタンプ（無効なら空）</summary>
+    public string TimestampText { get; init; } = "";
+    /// <summary>クレジット文の前に付ける部分（共通記入欄、空行、タイムスタンプ）</summary>
+    public string Prefix => Join(CommonText, TimestampText);
+    /// <summary>共通記入欄・タイムスタンプ＋クレジット文（コピー・ファイル出力に使う）</summary>
+    public string Combined => Join(Prefix, Text);
     public int CommonLength => Profile.Count(CommonText);
+    public int TimestampLength => Profile.Count(TimestampText);
     public int SeparatorLength => Profile.Count(Separator);
     public int TotalLength => Profile.Count(Combined);
     /// <summary>短縮のために表記方式を切り替えた作者</summary>
     public List<string> Shortened { get; init; } = [];
+
+    /// <summary>空でないものを空行で区切ってつなぐ</summary>
+    internal static string Join(params string[] parts) => string.Join(Separator, parts.Where(p => p.Length > 0));
 }
 
 /// <summary>判定結果からクレジット表記文と親作品ID一覧を作る</summary>
@@ -190,10 +198,14 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
     /// クレジット文を作る。profile.MaxLength を超える場合、短縮を許可された作者のうち行数の多いものから
     /// 「1素材1行/見出し+箇条書き」→「代表名ほか」→「作者名のみ」の順に切り替えて収める。
     /// </summary>
-    public CreditText BuildText(List<CreditLine> lines, List<string> cast, OutputProfile profile, string commonText = "")
+    /// <param name="timestamps">タイムスタンプ（null なら入れない）。出力先の書き方にして共通記入欄の後に入れる</param>
+    public CreditText BuildText(List<CreditLine> lines, List<string> cast, OutputProfile profile, string commonText = "",
+        IReadOnlyList<TimestampEntry>? timestamps = null)
     {
-        // クレジット文の上限は、目安（MaxLength）と「概要欄の上限 − 共通記入欄」の小さい方
-        var commonCost = commonText.Length > 0 ? profile.Count(commonText) + profile.Count(CreditText.Separator) : 0;
+        var timestampText = timestamps is null ? "" : Timestamps.Render(timestamps, profile.EffectiveTimestampStyle);
+        // クレジット文の上限は、目安（MaxLength）と「概要欄の上限 − 共通記入欄・タイムスタンプ」の小さい方
+        var prefix = CreditText.Join(commonText, timestampText);
+        var commonCost = prefix.Length > 0 ? profile.Count(prefix) + profile.Count(CreditText.Separator) : 0;
         int? limit = profile.MaxLength;
         if (profile.TotalMaxLength is { } total)
             limit = Math.Min(limit ?? int.MaxValue, Math.Max(0, total - commonCost));
@@ -219,7 +231,11 @@ public sealed partial class CreditBuilder(CreditConfig config, PinnedItem? appli
             shortened.Add($"{candidate.Key.Category}/{candidate.Key.Item2}→{ModeLabel(modes[candidate.Key])}");
             text = Render(lines, cast, modes, profile);
         }
-        return new CreditText { Profile = profile, Text = text, Length = profile.Count(text), Shortened = shortened, CommonText = commonText };
+        return new CreditText
+        {
+            Profile = profile, Text = text, Length = profile.Count(text), Shortened = shortened,
+            CommonText = commonText, TimestampText = timestampText,
+        };
     }
 
     /// <summary>制作者ごとに1つにまとめる表記（次の短縮は「制作者名のみ」）</summary>

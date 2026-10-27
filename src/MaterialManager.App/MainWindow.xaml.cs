@@ -55,6 +55,32 @@ public partial class MainWindow : Window
 
     async void OnOpenProjectSetup(object sender, RoutedEventArgs e) => await ViewModel.OpenProjectSetupAsync();
 
+    /// <summary>「プレビュー」: 概要欄に貼る全文を出力先のタブごとに確認する（押したタブを選んだ状態で開く）</summary>
+    void OnPreview(object sender, RoutedEventArgs e)
+    {
+        var tabs = ViewModel.CreditTabs.Where(t => t.IsCredit).ToList();
+        if (tabs.Count == 0) return;
+        new PreviewWindow(tabs, (sender as FrameworkElement)?.DataContext as CreditTab) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>タイムスタンプの入力欄を開いたら、上段（素材一覧）に余裕がある分だけ下段を高くする</summary>
+    const double TimestampPanelHeight = 230;
+    double timestampExtra;
+
+    void OnTimestampsExpanded(object sender, RoutedEventArgs e)
+    {
+        if (!BottomRow.Height.IsAbsolute) return;
+        timestampExtra = Math.Clamp(TopRow.ActualHeight - TopRow.MinHeight, 0, TimestampPanelHeight);
+        BottomRow.Height = new GridLength(BottomRow.Height.Value + timestampExtra);
+    }
+
+    void OnTimestampsCollapsed(object sender, RoutedEventArgs e)
+    {
+        if (!BottomRow.Height.IsAbsolute) return;
+        BottomRow.Height = new GridLength(Math.Max(BottomRow.MinHeight, BottomRow.Height.Value - timestampExtra));
+        timestampExtra = 0;
+    }
+
     /// <summary>列見出しで並べ替えたらクレジット順ではなくなる（↑↓ を隠す）</summary>
     void OnMaterialSorting(object sender, System.Windows.Controls.DataGridSortingEventArgs e) => ViewModel.IsCreditOrder = false;
 
@@ -143,6 +169,23 @@ public partial class MainWindow : Window
         // 詳細パネルの下の編集欄まで写るよう縦に伸ばす
         Height = args.Contains("--compact") ? 900 : 1500;
         await Task.Delay(1500);
+        // ウィンドウの大きさを決めてから開く（開いたときの高さの調整を確かめるため）
+        if (args.Contains("--timestamps"))
+        {
+            UpdateLayout();
+            TimestampExpander.IsExpanded = true;
+            vm.TimestampsEnabled = true;
+            await Task.Delay(1500);
+        }
+        if (args.Contains("--preview") && vm.CreditTabs.FirstOrDefault(t => t.IsCredit) is { } first)
+        {
+            var preview = new PreviewWindow(vm.CreditTabs.Where(t => t.IsCredit).ToList(), first) { Owner = this };
+            preview.Show();
+            await Task.Delay(1500);
+            Render(preview, path);
+            Application.Current.Shutdown();
+            return;
+        }
         UpdateLayout();
         if (args.Contains("--detail-bottom")) DetailScroll.ScrollToEnd();
         await Task.Delay(300);

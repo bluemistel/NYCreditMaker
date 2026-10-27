@@ -252,6 +252,10 @@ public sealed class ProjectRule
 
     /// <summary>手動で並べたキャストの順（キャラクター名の並び）</summary>
     public List<string> CastOrder { get; set; } = [];
+
+    /// <summary>タイムスタンプ（チャプター）。TimestampsEnabled のときだけ共通記入欄の後に入れる</summary>
+    public List<TimestampEntry> Timestamps { get; set; } = [];
+    public bool TimestampsEnabled { get; set; }
 }
 
 public sealed class PinnedItem
@@ -311,9 +315,15 @@ public sealed class OutputProfile
     /// </summary>
     public bool? CountAsHtml { get; set; }
 
-    public bool EffectiveCountAsHtml => CountAsHtml
-        ?? (Name.Contains("ニコニコ", StringComparison.Ordinal) || Name.Contains("nico", StringComparison.OrdinalIgnoreCase)
-            || File.Contains("nico", StringComparison.OrdinalIgnoreCase));
+    public bool EffectiveCountAsHtml => CountAsHtml ?? IsNiconico;
+
+    /// <summary>タイムスタンプの書き方。未指定なら名前かファイル名に「ニコニコ」か「nico」を含む出力先は「#mm:ss」、それ以外は「mm:ss」</summary>
+    public TimestampStyle? Timestamps { get; set; }
+
+    public TimestampStyle EffectiveTimestampStyle => Timestamps ?? (IsNiconico ? TimestampStyle.Niconico : TimestampStyle.YouTube);
+
+    bool IsNiconico => Name.Contains("ニコニコ", StringComparison.Ordinal) || Name.Contains("nico", StringComparison.OrdinalIgnoreCase)
+                       || File.Contains("nico", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>この出力先の数え方での文字数</summary>
     public int Count(string text) => CreditBuilder.Count(text, EffectiveCountAsHtml);

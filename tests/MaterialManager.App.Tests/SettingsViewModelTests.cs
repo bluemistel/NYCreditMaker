@@ -142,6 +142,22 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void 折り畳んだ詳細設定の見出しに入力済みの項目を出す()
+    {
+        var vm = new SettingsViewModel(DefaultConfig());
+        var s = vm.Sources.Single(x => x.Name == "効果音ラボ");
+        Assert.Equal("入力あり: ドメイン", s.DetailSummary);
+
+        var changed = new List<string?>();
+        s.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        s.AliasesText = "効果音ラボ様";
+        Assert.Contains(nameof(SourceSetting.DetailSummary), changed);
+        Assert.Equal("入力あり: ドメイン・別名", s.DetailSummary);
+
+        Assert.StartsWith("未入力", new SourceSetting { Name = "新しい配布元" }.DetailSummary);
+    }
+
+    [Fact]
     public void 配布元ルールを編集で作者のルールを選んだ状態で開く()
     {
         var raw = DefaultConfig();

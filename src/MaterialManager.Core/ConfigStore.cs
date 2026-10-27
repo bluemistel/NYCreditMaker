@@ -38,9 +38,13 @@ public sealed class ProjectDecisions
     public List<string> Order { get; set; } = [];
     /// <summary>手動で並べたキャストの順（キャラクター名）</summary>
     public List<string> CastOrder { get; set; } = [];
+    /// <summary>タイムスタンプ（チャプター）と、概要欄に入れるか</summary>
+    public List<TimestampEntry> Timestamps { get; set; } = [];
+    public bool TimestampsEnabled { get; set; }
 
     internal bool IsEmpty => Include.Count == 0 && Exclude.Count == 0 && string.IsNullOrEmpty(CommonText)
-                             && AlwaysUsedTimelines.Count == 0 && !Reviewed && Order.Count == 0 && CastOrder.Count == 0;
+                             && AlwaysUsedTimelines.Count == 0 && !Reviewed && Order.Count == 0 && CastOrder.Count == 0
+                             && Timestamps.Count == 0 && !TimestampsEnabled;
 }
 
 public enum ProjectDecision
@@ -122,6 +126,8 @@ public sealed class ConfigStore
                 AlwaysUsedTimelines = d.AlwaysUsedTimelines,
                 Order = d.Order,
                 CastOrder = d.CastOrder,
+                Timestamps = d.Timestamps,
+                TimestampsEnabled = d.TimestampsEnabled,
             });
         return config;
     }
@@ -219,6 +225,20 @@ public sealed class ConfigStore
     {
         Decisions(projectPath).CastOrder = order.ToList();
         if (Edits.Projects[projectPath].IsEmpty) Edits.Projects.Remove(projectPath);
+    }
+
+    /// <summary>タイムスタンプ。保存されていなければ初期値（3行）</summary>
+    public (bool Enabled, List<TimestampEntry> Entries) GetTimestamps(string projectPath) =>
+        Edits.Projects.TryGetValue(projectPath, out var d) && d.Timestamps.Count > 0
+            ? (d.TimestampsEnabled, d.Timestamps.Select(e => new TimestampEntry { Time = e.Time, Label = e.Label }).ToList())
+            : (d?.TimestampsEnabled ?? false, Core.Timestamps.Defaults());
+
+    public void SetTimestamps(string projectPath, bool enabled, IEnumerable<TimestampEntry> entries)
+    {
+        var d = Decisions(projectPath);
+        d.TimestampsEnabled = enabled;
+        d.Timestamps = entries.Select(e => new TimestampEntry { Time = e.Time.Trim(), Label = e.Label.Trim() }).ToList();
+        if (d.IsEmpty) Edits.Projects.Remove(projectPath);
     }
 
     public bool HasOrder(string projectPath) => Edits.Projects.TryGetValue(projectPath, out var d) && d.Order.Count > 0;

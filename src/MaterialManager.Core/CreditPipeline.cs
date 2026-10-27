@@ -25,6 +25,9 @@ public sealed class PipelineResult
     public List<CreditOrderItem> CastOrder { get; init; } = [];
     public required PipelineEnvironment Environment { get; init; }
     public string CommonText { get; init; } = "";
+    /// <summary>タイムスタンプを概要欄に入れるか（無効でも入力内容は Timestamps に入る）</summary>
+    public bool TimestampsEnabled { get; init; }
+    public List<TimestampEntry> Timestamps { get; init; } = [];
     public string? Ymm4SettingsFile => Environment.Ymm4SettingsFile;
 }
 
@@ -62,16 +65,21 @@ public static class CreditPipeline
         var commonText = config.Projects
             .Where(p => scan.ProjectPath.Contains(p.ProjectPattern, StringComparison.OrdinalIgnoreCase))
             .Select(p => p.CommonText).LastOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? "";
+        var projects = config.Projects.Where(p => scan.ProjectPath.Contains(p.ProjectPattern, StringComparison.OrdinalIgnoreCase)).ToList();
+        var timestampsEnabled = projects.Any(p => p.TimestampsEnabled);
+        var timestamps = projects.Select(p => p.Timestamps).LastOrDefault(t => t.Count > 0) ?? Core.Timestamps.Defaults();
         return new PipelineResult
         {
             Scan = scan,
             Materials = materials,
             Lines = lines,
-            Texts = config.Outputs.Select(o => builder.BuildText(lines, cast, o, commonText)).ToList(),
+            Texts = config.Outputs.Select(o => builder.BuildText(lines, cast, o, commonText, timestampsEnabled ? timestamps : null)).ToList(),
             Cast = castEntries,
             CreditOrder = builder.CreditOrder(lines),
             CastOrder = CreditBuilder.CastOrder(castEntries),
             CommonText = commonText,
+            TimestampsEnabled = timestampsEnabled,
+            Timestamps = timestamps,
             IdList = builder.BuildIdList(materials, scan.ProjectPath, castEntries),
             Environment = env,
         };

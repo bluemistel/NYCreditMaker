@@ -290,24 +290,6 @@
                                                Text="オフにすると、ニコニコ用で文字数を超えてもこの制作者は「ほか」「制作者名のみ」にしません（作品IDを見せたい配布元など）。" />
                                 </StackPanel>
                             </DockPanel>
-                            <TextBox Style="{StaticResource FieldMulti}" Text="{Binding DisplayByCategoryText, UpdateSourceTrigger=PropertyChanged}"
-                                     materialDesign:HintAssist.Hint="分類ごとの表記方式（任意）"
-                                     materialDesign:HintAssist.HelperText="1行に「分類: 方式」。方式は表記方式の名前（例: 画像: 作品IDのみ）"
-                                     ToolTip="方式は 1素材1行 / 代表素材ほか@制作者 / 制作者名のみ / 作品IDのみ、または英語名 individual / summary / grouped / authorOnly / idsOnly" />
-
-                            <TextBlock Text="作者の判定" Style="{StaticResource App.Text.Section}" />
-                            <TextBox Style="{StaticResource Field}" Text="{Binding DomainsText, UpdateSourceTrigger=PropertyChanged}"
-                                     materialDesign:HintAssist.Hint="ダウンロード元のドメイン"
-                                     materialDesign:HintAssist.HelperText="読点区切り。Eagle に記録された URL のホスト名と照合（例: sozaino.site）" />
-                            <TextBox Style="{StaticResource Field}" Text="{Binding AliasesText, UpdateSourceTrigger=PropertyChanged}"
-                                     materialDesign:HintAssist.Hint="別名・表記ゆれ"
-                                     materialDesign:HintAssist.HelperText="読点区切り。「@作者」・YMM4 の制作者・Eagle のタグ/フォルダ名と照合（「様」「さん」は無視）" />
-                            <TextBox Style="{StaticResource FieldMulti}" Text="{Binding NamePatternsText, UpdateSourceTrigger=PropertyChanged}"
-                                     materialDesign:HintAssist.Hint="名前のパターン（正規表現）"
-                                     materialDesign:HintAssist.HelperText="1行に1つ。ファイル名・Eagle の名前・パスと照合（例: ^k\d{4}_\d+$）" />
-                            <TextBox Style="{StaticResource FieldMulti}" Text="{Binding TitleStripText, UpdateSourceTrigger=PropertyChanged}"
-                                     materialDesign:HintAssist.Hint="作品名から取り除く文字（正規表現）"
-                                     materialDesign:HintAssist.HelperText="1行に1つ。例: \s*\d+_BPM\d+$ で「歯車の憂鬱 446_BPM90」→「歯車の憂鬱」" />
 
                             <TextBlock Text="その他" Style="{StaticResource App.Text.Section}" />
                             <ComboBox Style="{StaticResource FieldCombo}" IsEditable="True" Text="{Binding Category, UpdateSourceTrigger=LostFocus}"
@@ -317,6 +299,35 @@
                             <TextBox Style="{StaticResource Field}" Text="{Binding DefaultContentId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource App.Font.Mono}"
                                      materialDesign:HintAssist.Hint="既定の作品ID"
                                      materialDesign:HintAssist.HelperText="個別のIDが無い素材に使う親作品ID（例: OtoLogic の nc325178）" />
+
+                            <!-- 入力しなくても動く項目は折り畳む（迷わないように） -->
+                            <Expander Margin="-20,4,-20,0" Background="Transparent" materialDesign:ExpanderAssist.HorizontalHeaderPadding="20,10">
+                                <Expander.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="詳細設定（分類ごとの表記方式・作者の判定）" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding DetailSummary}" Style="{StaticResource App.Text.Caption}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Expander.Header>
+                                <StackPanel Margin="20,8,20,0">
+                                    <TextBox Style="{StaticResource FieldMulti}" Text="{Binding DisplayByCategoryText, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="分類ごとの表記方式（任意）"
+                                             materialDesign:HintAssist.HelperText="1行に「分類: 方式」。方式は表記方式の名前（例: 画像: 作品IDのみ）"
+                                             ToolTip="方式は 1素材1行 / 代表素材ほか@制作者 / 制作者名のみ / 作品IDのみ / 制作者［ URL ］ / 制作者＋改行＋URL、または英語名 individual / summary / grouped / authorOnly / idsOnly / authorUrl / authorUrlLines" />
+                                    <TextBlock Text="作者の判定" Style="{StaticResource App.Text.Section}" />
+                                    <TextBox Style="{StaticResource Field}" Text="{Binding DomainsText, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="ダウンロード元のドメイン"
+                                             materialDesign:HintAssist.HelperText="読点区切り。素材の URL（上書きの URL か Eagle の URL）のホスト名と照合（例: sozaino.site）" />
+                                    <TextBox Style="{StaticResource Field}" Text="{Binding AliasesText, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="別名・表記ゆれ"
+                                             materialDesign:HintAssist.HelperText="読点区切り。「@作者」・YMM4 の制作者・Eagle のタグ/フォルダ名と照合（「様」「さん」は無視）" />
+                                    <TextBox Style="{StaticResource FieldMulti}" Text="{Binding NamePatternsText, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="名前のパターン（正規表現）"
+                                             materialDesign:HintAssist.HelperText="1行に1つ。ファイル名・Eagle の名前・パスと照合（例: ^k\d{4}_\d+$）" />
+                                    <TextBox Style="{StaticResource FieldMulti}" Text="{Binding TitleStripText, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="作品名から取り除く文字（正規表現）"
+                                             materialDesign:HintAssist.HelperText="1行に1つ。例: \s*\d+_BPM\d+$ で「歯車の憂鬱 446_BPM90」→「歯車の憂鬱」" />
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
                     </Border>
                 </Grid>

@@ -526,6 +526,31 @@ public sealed class SourceSetting : ObservableObject
 
     string RuleJson() => System.Text.Json.JsonSerializer.Serialize(ToRule(), CreditConfig.JsonOptions);
 
+    public SourceSetting()
+    {
+        // 折り畳んだ「詳細設定」の見出しに、入力済みの項目を出す
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(DisplayByCategoryText) or nameof(DomainsText) or nameof(AliasesText)
+                or nameof(NamePatternsText) or nameof(TitleStripText))
+                OnPropertyChanged(nameof(DetailSummary));
+        };
+    }
+
+    /// <summary>「詳細設定」に入力済みの項目（折り畳んでいても分かるように）</summary>
+    public string DetailSummary
+    {
+        get
+        {
+            var filled = new[]
+            {
+                (DisplayByCategoryText, "分類ごとの表記方式"), (DomainsText, "ドメイン"), (AliasesText, "別名"),
+                (NamePatternsText, "名前のパターン"), (TitleStripText, "作品名から取り除く文字"),
+            }.Where(x => !string.IsNullOrWhiteSpace(x.Item1)).Select(x => x.Item2).ToList();
+            return filled.Count == 0 ? "未入力（入力しなくても動きます）" : "入力あり: " + string.Join("・", filled);
+        }
+    }
+
     /// <summary>一覧に出す要約（表記方式・ドメイン）</summary>
     public string Summary =>
         string.Join("・", new[]

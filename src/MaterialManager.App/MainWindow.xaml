@@ -154,9 +154,9 @@
         <!-- ===== 本体 ===== -->
         <Grid Grid.Row="2" Margin="12,12,12,0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="*" MinHeight="200" />
+                <RowDefinition x:Name="TopRow" Height="*" MinHeight="200" />
                 <RowDefinition Height="12" />
-                <RowDefinition Height="290" MinHeight="140" />
+                <RowDefinition x:Name="BottomRow" Height="290" MinHeight="140" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="460" />
@@ -250,7 +250,7 @@
                             <DataGridTextColumn Header="使用" Binding="{Binding UseCount, Mode=OneWay}" Width="56" IsReadOnly="True" ElementStyle="{StaticResource App.GridText.Number}" />
                             <DataGridTextColumn Header="指定・除外理由" Binding="{Binding Note, Mode=OneWay}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource App.GridText.Secondary}" />
                             <!-- 並べ替え（行にマウスを乗せる・選ぶと出る） -->
-                            <DataGridTemplateColumn Width="72" IsReadOnly="True" CanUserSort="False">
+                            <DataGridTemplateColumn Width="88" MinWidth="88" IsReadOnly="True" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel x:Name="buttons" Orientation="Horizontal" Visibility="Hidden" HorizontalAlignment="Right">
@@ -409,7 +409,7 @@
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="セリフ" Binding="{Binding UseCount}" Width="60" ElementStyle="{StaticResource App.GridText.Number}" />
                                     <!-- 並べ替え（行にマウスを乗せる・選ぶと出る） -->
-                                    <DataGridTemplateColumn Width="72" IsReadOnly="True" CanUserSort="False">
+                                    <DataGridTemplateColumn Width="88" MinWidth="88" IsReadOnly="True" CanUserSort="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel x:Name="buttons" Orientation="Horizontal" Visibility="Hidden" HorizontalAlignment="Right">
@@ -634,9 +634,63 @@
                         <TextBlock DockPanel.Dock="Right" Text="{Binding CommonTextSummary}" Style="{StaticResource App.Text.Caption}" VerticalAlignment="Center" />
                         <TextBlock Text="共通記入欄" Style="{StaticResource App.Text.Section}" Margin="0" />
                     </DockPanel>
+                    <!-- タイムスタンプの入力補助（使わない人も多いので折り畳む） -->
+                    <Expander x:Name="TimestampExpander" DockPanel.Dock="Bottom" Margin="-16,6,-16,-12" Padding="16,0,16,8" Background="Transparent"
+                              Expanded="OnTimestampsExpanded" Collapsed="OnTimestampsCollapsed"
+                              materialDesign:ExpanderAssist.HorizontalHeaderPadding="16,6">
+                        <Expander.Header>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding TimestampSummary}" Style="{StaticResource App.Text.Caption}" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="ClockOutline" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource App.Brush.TextSecondary}" />
+                                    <TextBlock Text="タイムスタンプ（チャプター）" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Expander.Header>
+                        <StackPanel>
+                            <CheckBox IsChecked="{Binding TimestampsEnabled}" Margin="0,0,0,6">
+                                <TextBlock TextWrapping="Wrap" Text="共通記入欄の後に入れる（ニコニコは #mm:ss、YouTube は mm:ss。文字数にも含めます）" />
+                            </CheckBox>
+                            <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding TimestampRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2">
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}" ToolTip="この行を削除"
+                                                        Command="{Binding DataContext.RemoveTimestampCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                    <materialDesign:PackIcon Kind="CloseCircleOutline" />
+                                                </Button>
+                                                <TextBox x:Name="time" DockPanel.Dock="Left" Width="76" Margin="0,0,8,0" FontFamily="{StaticResource App.Font.Mono}"
+                                                         Text="{Binding Time, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="0:00:00"
+                                                         ToolTip="時:分:秒（分:秒、秒だけでも可）" />
+                                                <TextBox Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="見出し" />
+                                            </DockPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsValid}" Value="False">
+                                                    <Setter TargetName="time" Property="Foreground" Value="{StaticResource App.Brush.Status.Unresolved}" />
+                                                    <Setter TargetName="time" Property="ToolTip" Value="時刻として読めません（例: 0:01:30）。この行は概要欄に入れません" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <DockPanel Margin="0,4,0,0">
+                                <Button DockPanel.Dock="Left" Style="{StaticResource MaterialDesignFlatButton}" Command="{Binding AddTimestampCommand}" Height="28" Padding="8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="Plus" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <TextBlock Text="行を追加" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="{Binding TimestampProblems}" Foreground="{StaticResource App.Brush.Status.Unresolved}" FontSize="11"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,0,0"
+                                           Visibility="{Binding HasTimestampProblems, Converter={StaticResource BoolToVisibility}}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Expander>
                     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource App.Text.Caption}" Margin="0,6,0,0"
                                Text="この作品の説明など。各クレジット文の前に付けてコピーし、合計文字数にも含めます。" />
-                    <TextBox Text="{Binding CommonText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                    <TextBox Text="{Binding CommonText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
                              VerticalScrollBarVisibility="Auto" Style="{StaticResource MaterialDesignOutlinedTextBox}" Padding="12,10"
                              VerticalContentAlignment="Top" materialDesign:HintAssist.Hint="動画の説明（文字数制限なし）" />
                 </DockPanel>
@@ -682,6 +736,13 @@
                                         <Button x:Name="creditOnly" Style="{StaticResource MaterialDesignFlatButton}" Content="クレジットだけ" Margin="0,0,6,0" Visibility="Collapsed"
                                                 ToolTip="共通記入欄を付けずにクレジット文だけコピー"
                                                 Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Text}" />
+                                        <Button x:Name="preview" Style="{StaticResource MaterialDesignFlatButton}" Margin="0,0,6,0" Visibility="Collapsed"
+                                                Click="OnPreview" ToolTip="共通記入欄・タイムスタンプ・クレジット文を合わせた全文を、出力先ごとに確認">
+                                            <StackPanel Orientation="Horizontal">
+                                                <materialDesign:PackIcon Kind="EyeOutline" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <TextBlock Text="プレビュー" />
+                                            </StackPanel>
+                                        </Button>
                                         <Button Style="{StaticResource MaterialDesignOutlinedButton}"
                                                 Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding CopyText}">
                                             <StackPanel Orientation="Horizontal">
@@ -716,7 +777,10 @@
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding HasCommon}" Value="True">
                                     <Setter TargetName="creditOnly" Property="Visibility" Value="Visible" />
-                                    <Setter TargetName="copyLabel" Property="Text" Value="共通記入欄と合わせてコピー" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsCredit}" Value="True">
+                                    <Setter TargetName="preview" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="copyLabel" Property="Text" Value="全文コピー" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
