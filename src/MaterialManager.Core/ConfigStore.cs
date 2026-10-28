@@ -71,6 +71,7 @@ public sealed class ConfigStore
     }
 
     public static string DefaultConfigPath => Path.Combine(
+        // フォルダ名は改名前の名前のまま（以前の版の設定をそのまま使えるように）
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "YMM4MaterialManager", "config.json");
 
     /// <summary>exe と同じフォルダの default-config.json（初回起動時に作る。リポジトリには含めない）</summary>

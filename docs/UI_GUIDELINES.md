@@ -1,6 +1,6 @@
 # UI ガイドライン
 
-YMM4 素材クレジット管理アプリの画面ルール。
+NYくれじっとめーかー for YMM4の画面ルール。
 [MaterialDesignInXamlToolkit](https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit)（MaterialDesignThemes 5.x / Material Design 3）を土台にする。
 共通スタイルは [`src/MaterialManager.App/Themes/AppTheme.xaml`](../src/MaterialManager.App/Themes/AppTheme.xaml) にまとめ、画面側で色や余白を直書きしない。
 

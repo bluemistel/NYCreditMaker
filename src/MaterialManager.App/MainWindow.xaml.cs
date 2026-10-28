@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         var args = Environment.GetCommandLineArgs();
         var ymmp = args.Skip(1).FirstOrDefault(a => a.EndsWith(".ymmp", StringComparison.OrdinalIgnoreCase));
         var snapshot = Array.IndexOf(args, "--snapshot") is var i && i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        Closed += (_, _) => ViewModel.Player.Close();
         // 画面確認用の書き出しでは、初回設定・プロジェクト設定の画面を出さない
         if (snapshot is null) ViewModel.ConfirmProject = ShowProjectSetup;
         Loaded += async (_, _) =>
@@ -177,6 +178,13 @@ public partial class MainWindow : Window
             TimestampExpander.IsExpanded = true;
             vm.TimestampsEnabled = true;
             await Task.Delay(1500);
+        }
+        // 試聴の確認（音は出さない）
+        if (args.Contains("--play") && vm.Player.IsAvailable)
+        {
+            vm.Player.IsMuted = true;
+            vm.Player.PlayPauseCommand.Execute(null);
+            await Task.Delay(2500);
         }
         if (args.Contains("--preview") && vm.CreditTabs.FirstOrDefault(t => t.IsCredit) is { } first)
         {

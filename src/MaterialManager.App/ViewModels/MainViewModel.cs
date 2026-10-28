@@ -123,7 +123,8 @@ public sealed class MainViewModel : ObservableObject
     }
     public string? ProjectName => ProjectPath is null ? null : Path.GetFileName(ProjectPath);
     public bool HasProject => ProjectPath is not null;
-    public string WindowTitle => ProjectPath is null ? "YMM4 素材クレジット管理" : $"{Path.GetFileName(ProjectPath)} - YMM4 素材クレジット管理";
+    public const string AppName = "NYくれじっとめーかー for YMM4";
+    public string WindowTitle => ProjectPath is null ? AppName : $"{Path.GetFileName(ProjectPath)} - {AppName}";
 
     bool isBusy;
     public bool IsBusy { get => isBusy; private set => Set(ref isBusy, value); }
@@ -221,9 +222,14 @@ public sealed class MainViewModel : ObservableObject
             BuildLinks(value);
             OnSelectedChanged();
             _ = LoadThumbnailAsync(value);
+            // 音声素材なら試聴できるようにする（別の素材を選んだら止める）
+            Player.Load(value?.Primary.Source is { Kind: MaterialKind.File } src ? src.Key : null);
         }
     }
     public bool HasSelection => Selected is not null;
+
+    /// <summary>選んだ音声素材の試聴</summary>
+    public AudioPlayer Player { get; } = new();
 
     void OnSelectedChanged()
     {

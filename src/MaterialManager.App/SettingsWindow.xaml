@@ -4,7 +4,7 @@
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:vm="clr-namespace:MaterialManager.App.ViewModels"
         xmlns:controls="clr-namespace:MaterialManager.App.Controls"
-        Title="設定 - YMM4 素材クレジット管理" Icon="pack://application:,,,/YMM4MaterialManager;component/icon.ico" Width="1180" Height="820" MinWidth="900" MinHeight="600"
+        Title="設定 - NYくれじっとめーかー for YMM4" Icon="pack://application:,,,/NYCreditMaker;component/icon.ico" Width="1180" Height="820" MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterOwner"
         FontFamily="{StaticResource App.Font.Body}" FontSize="13"
         Background="{StaticResource App.Brush.Background}" Foreground="{StaticResource App.Brush.Text}"

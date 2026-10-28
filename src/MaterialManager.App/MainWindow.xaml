@@ -4,7 +4,7 @@
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:vm="clr-namespace:MaterialManager.App.ViewModels"
         xmlns:controls="clr-namespace:MaterialManager.App.Controls"
-        Title="{Binding WindowTitle}" Icon="pack://application:,,,/YMM4MaterialManager;component/icon.ico" Width="1500" Height="950" MinWidth="1000" MinHeight="640"
+        Title="{Binding WindowTitle}" Icon="pack://application:,,,/NYCreditMaker;component/icon.ico" Width="1500" Height="950" MinWidth="1000" MinHeight="640"
         FontFamily="{StaticResource App.Font.Body}" FontSize="13"
         Background="{StaticResource App.Brush.Background}"
         Foreground="{StaticResource App.Brush.Text}"
@@ -31,7 +31,7 @@
             <DockPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                     <materialDesign:PackIcon Kind="PlaylistCheck" Width="24" Height="24" VerticalAlignment="Center" />
-                    <TextBlock Text="素材クレジット管理" FontSize="15" FontWeight="Bold" Margin="10,0,16,0" VerticalAlignment="Center" />
+                    <TextBlock Text="NYくれじっとめーかー for YMM4" FontSize="15" FontWeight="Bold" Margin="10,0,16,0" VerticalAlignment="Center" />
                     <Border CornerRadius="12" Padding="10,3" Background="#26FFFFFF" VerticalAlignment="Center"
                             Visibility="{Binding HasProject, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding ProjectPath}">
                         <StackPanel Orientation="Horizontal">
@@ -502,6 +502,58 @@
                                         <Image Source="{Binding DataContext.Thumbnail, RelativeSource={RelativeSource AncestorType=Window}}" Stretch="Uniform" Margin="6" />
                                     </Grid>
                                 </Border>
+                                <!-- 音声素材の試聴 -->
+                                <StackPanel DataContext="{Binding DataContext.Player, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,-6,0,12"
+                                            Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Left" Style="{StaticResource MaterialDesignIconButton}" Width="36" Height="36"
+                                                Command="{Binding PlayPauseCommand}" ToolTip="再生 / 一時停止" Foreground="{DynamicResource MaterialDesign.Brush.Primary}">
+                                            <materialDesign:PackIcon Width="24" Height="24">
+                                                <materialDesign:PackIcon.Style>
+                                                    <Style TargetType="materialDesign:PackIcon">
+                                                        <Setter Property="Kind" Value="Play" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                                <Setter Property="Kind" Value="Pause" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </materialDesign:PackIcon.Style>
+                                            </materialDesign:PackIcon>
+                                        </Button>
+                                        <Button DockPanel.Dock="Left" Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
+                                                Command="{Binding StopCommand}" ToolTip="停止（先頭に戻る）" Foreground="{StaticResource App.Brush.TextSecondary}">
+                                            <materialDesign:PackIcon Kind="Stop" Width="20" Height="20" />
+                                        </Button>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}" Style="{StaticResource App.Text.Caption}" FontFamily="{StaticResource App.Font.Mono}"
+                                                   VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        <Slider Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}" IsMoveToPointEnabled="True"
+                                                VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="再生位置" />
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Button Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32" Margin="2,0,0,0"
+                                                Command="{Binding ToggleMuteCommand}" ToolTip="ミュート" Foreground="{StaticResource App.Brush.TextSecondary}">
+                                            <materialDesign:PackIcon Width="18" Height="18">
+                                                <materialDesign:PackIcon.Style>
+                                                    <Style TargetType="materialDesign:PackIcon">
+                                                        <Setter Property="Kind" Value="VolumeHigh" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                <Setter Property="Kind" Value="VolumeOff" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </materialDesign:PackIcon.Style>
+                                            </materialDesign:PackIcon>
+                                        </Button>
+                                        <Slider Minimum="0" Maximum="100" Value="{Binding Volume}" IsMoveToPointEnabled="True" Width="140"
+                                                VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="音量" />
+                                        <TextBlock Text="{Binding Volume, StringFormat={}{0:0}}" Style="{StaticResource App.Text.Caption}"
+                                                   Width="28" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource App.Brush.Status.Unresolved}" FontSize="11" TextWrapping="Wrap" Margin="4,2,0,0"
+                                               Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
                                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource App.StatusTemplate}" HorizontalAlignment="Left" />
                                 <TextBox Text="{Binding Title, Mode=OneWay}" Style="{StaticResource App.Text.Value}" FontSize="18" FontWeight="Bold" Margin="0,6,0,0" />
                                 <TextBlock Text="{Binding Note}" Style="{StaticResource App.Text.Caption}" Margin="0,2,0,0" />

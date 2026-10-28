@@ -6,7 +6,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <AssemblyName>YMM4MaterialManager</AssemblyName>
+    <!-- 表示名は「NYくれじっとめーかー for YMM4」（N=ニコニコ、Y=YouTube）。exe 名は英数字にする -->
+    <AssemblyName>NYCreditMaker</AssemblyName>
+    <Product>NYくれじっとめーかー for YMM4</Product>
+    <AssemblyTitle>NYくれじっとめーかー for YMM4</AssemblyTitle>
     <RootNamespace>MaterialManager.App</RootNamespace>
     <!-- resources/icon.png から tools/make_icon.py で作ったもの -->
     <ApplicationIcon>..\..\resources\icon.ico</ApplicationIcon>

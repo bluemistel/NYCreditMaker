@@ -24,6 +24,6 @@ public static class DefaultConfig
 
     /// <summary>default-config.json の先頭に付ける説明（読み込み時はコメントとして無視される）</summary>
     public const string Header =
-        "// YMM4MaterialManager の既定の設定。初めて起動したときに、これを元にユーザーの config.json を作ります。\n" +
+        "// NYくれじっとめーかー for YMM4 の既定の設定。初めて起動したときに、これを元にユーザーの config.json を作ります。\n" +
         "// 自動で生成したファイルです。編集してもかまいません（削除すると次の起動時に作り直します）。\n";
 }

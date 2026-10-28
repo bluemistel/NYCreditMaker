@@ -22,7 +22,7 @@ public sealed class ButtonContrastTests(WpfAppFixture wpf, ITestOutputHelper out
         var (fg, bg) = wpf.Run(() =>
         {
             // 実際の画面と同じく、タイトル文字（色はアプリバーから継承）で測る
-            var title = new TextBlock { Text = "素材クレジット管理" };
+            var title = new TextBlock { Text = "NYくれじっとめーかー for YMM4" };
             var zone = Layout(new ColorZone { Mode = ColorZoneMode.PrimaryDark, Content = title });
             return (Solid(title.Foreground), Solid(zone.Background));
         });
