@@ -10,6 +10,9 @@
     <AssemblyName>NYCreditMaker</AssemblyName>
     <Product>NYくれじっとめーかー for YMM4</Product>
     <AssemblyTitle>NYくれじっとめーかー for YMM4</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <Authors>Bluemist</Authors>
+    <Copyright>Copyright (C) 2026 Bluemist. Licensed under GPL-3.0.</Copyright>
     <RootNamespace>MaterialManager.App</RootNamespace>
     <!-- resources/icon.png から tools/make_icon.py で作ったもの -->
     <ApplicationIcon>..\..\resources\icon.ico</ApplicationIcon>
